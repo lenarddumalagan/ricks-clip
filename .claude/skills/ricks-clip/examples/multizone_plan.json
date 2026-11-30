@@ -1,0 +1,313 @@
+{
+ "fps": 30,
+ "width": 1080,
+ "height": 1920,
+ "cast": {
+  "dad": {
+   "outfit": "#2a9d8f",
+   "type": "sweater",
+   "hair": "messy",
+   "glasses": true
+  }
+ },
+ "world": {
+  "zones": [
+   {
+    "id": "office",
+    "type": "office",
+    "at": [
+     0,
+     0
+    ]
+   },
+   {
+    "id": "street",
+    "type": "street",
+    "at": [
+     0,
+     -14
+    ]
+   },
+   {
+    "id": "lift",
+    "type": "glass_elevator",
+    "at": [
+     32,
+     -14
+    ],
+    "floors": 19
+   }
+  ],
+  "props": [
+   {
+    "id": "checks",
+    "type": "pile",
+    "kind": "checks",
+    "zone": "office",
+    "at": "desk_top",
+    "count": 0,
+    "keys": [
+     {
+      "t": 0.2,
+      "count": 0
+     },
+     {
+      "t": 2.0,
+      "count": 70
+     }
+    ]
+   },
+   {
+    "id": "total",
+    "type": "number",
+    "zone": "office",
+    "at": "desk_left",
+    "size": 0.13,
+    "prefix": "$",
+    "value": 0,
+    "keys": [
+     {
+      "t": 0.2,
+      "value": 0
+     },
+     {
+      "t": 2.0,
+      "value": 48500
+     }
+    ]
+   },
+   {
+    "id": "bank",
+    "type": "tower",
+    "zone": "street",
+    "at": [
+     0,
+     -9.5
+    ],
+    "floors": 19,
+    "width": 6,
+    "depth": 6,
+    "color": "#c9d3de",
+    "keys": [
+     {
+      "t": 3.6,
+      "highlight": [
+       1,
+       1
+      ]
+     },
+     {
+      "t": 5.2,
+      "highlight": [
+       12,
+       12
+      ]
+     }
+    ]
+   },
+   {
+    "ref": "lift.lift",
+    "keys": [
+     {
+      "t": 6.6,
+      "floor": 1,
+      "lit": [
+       19
+      ]
+     },
+     {
+      "t": 8.6,
+      "floor": 19
+     }
+    ]
+   }
+  ]
+ },
+ "captions": [
+  {
+   "text": "every check",
+   "start": 0.0,
+   "end": 1.1
+  },
+  {
+   "text": "piled up",
+   "start": 1.1,
+   "end": 2.2
+  },
+  {
+   "text": "until",
+   "start": 2.2,
+   "end": 3.6
+  },
+  {
+   "text": "floor twelve",
+   "start": 3.6,
+   "end": 5.5
+  },
+  {
+   "text": "so he went",
+   "start": 5.5,
+   "end": 6.6
+  },
+  {
+   "text": "all the way",
+   "start": 6.6,
+   "end": 8.6
+  },
+  {
+   "text": "up.",
+   "start": 8.6,
+   "end": 9.6
+  }
+ ],
+ "shots": [
+  {
+   "start": 0,
+   "end": 2.2,
+   "set": "office",
+   "mood": "day",
+   "actors": [
+    {
+     "cast": "dad",
+     "at": "desk",
+     "sit": true,
+     "expr": "happy"
+    }
+   ],
+   "camera": {
+    "subject": "checks",
+    "size": "medium",
+    "az": 12,
+    "angle": "high",
+    "move": "push",
+    "offset": [
+     -0.25,
+     -0.1,
+     0
+    ]
+   }
+  },
+  {
+   "start": 2.2,
+   "end": 3.6,
+   "set": "office",
+   "mood": "day",
+   "actors": [
+    {
+     "cast": "dad",
+     "at": "desk",
+     "sit": true,
+     "expr": "shock"
+    }
+   ],
+   "camera": {
+    "subject": "dad",
+    "size": "mcu",
+    "az": -28,
+    "ease": "inout",
+    "via": [
+     [
+      -0.5,
+      -0.6,
+      2.4
+     ],
+     [
+      0.3,
+      -2.6,
+      2.2
+     ],
+     [
+      0.3,
+      -3.8,
+      2.2
+     ]
+    ],
+    "to": {
+     "zone": "street",
+     "subject": "bank",
+     "size": "aerial",
+     "lens": "wide",
+     "angle": "low",
+     "az": 0
+    },
+    "angle": "high"
+   }
+  },
+  {
+   "start": 3.6,
+   "end": 5.5,
+   "set": "street",
+   "mood": "day",
+   "camera": {
+    "subject": "bank",
+    "size": "aerial",
+    "lens": "wide",
+    "angle": "low",
+    "move": "rise"
+   }
+  },
+  {
+   "start": 5.5,
+   "end": 6.6,
+   "set": "lift",
+   "mood": "day",
+   "transition": "whip",
+   "actors": [
+    {
+     "cast": "dad",
+     "at": "lift",
+     "ride": "lift.lift",
+     "expr": "worried"
+    }
+   ],
+   "camera": {
+    "subject": "dad",
+    "size": "wide",
+    "az": 10,
+    "move": "push"
+   }
+  },
+  {
+   "start": 6.6,
+   "end": 8.6,
+   "set": "lift",
+   "mood": "day",
+   "actors": [
+    {
+     "cast": "dad",
+     "at": "lift",
+     "ride": "lift.lift",
+     "expr": "shock"
+    }
+   ],
+   "camera": {
+    "subject": "dad",
+    "size": "wide",
+    "lens": "wide",
+    "az": -20,
+    "angle": "high"
+   }
+  },
+  {
+   "start": 8.6,
+   "end": 9.6,
+   "set": "lift",
+   "mood": "day",
+   "transition": "zoom",
+   "actors": [
+    {
+     "cast": "dad",
+     "at": "lift",
+     "ride": "lift.lift",
+     "expr": "happy"
+    }
+   ],
+   "camera": {
+    "subject": "lift.lift.panel",
+    "size": "ecu",
+    "az": 0,
+    "move": "push"
+   }
+  }
+ ]
+}

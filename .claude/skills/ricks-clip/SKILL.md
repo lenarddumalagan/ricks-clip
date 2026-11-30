@@ -1,6 +1,6 @@
 ---
 name: ricks-clip
-description: Make vertical animated story shorts that look and cut exactly like the user's reference video. The look is flat white-ball-head stick-figure characters inside cosy 3D-rendered pastel rooms, with a fast cut every ~0.9 s, one-word pop-up captions, a narrated mystery and a twist ending. It goes from a story idea or script plus the user's own narration audio to a finished 1080×1920 MP4, using Three.js rendered through Playwright and ffmpeg. Use this whenever the user wants a new short, episode, clip or TikTok/Reel/YouTube Short "like my video", "in my style", "like ricks-clip", or wants to turn a story idea, script or voiceover into this kind of animation. Also use it to re-cut, re-time, re-caption or fix one of these shorts.
+description: Make vertical animated story shorts that look and cut exactly like the user's reference video. The look is flat white-ball-head stick-figure characters inside cosy 3D-rendered pastel rooms, with a fast cut every ~0.9 s, one-word pop-up captions, a narrated mystery and a twist ending. Production rules: low-poly sets, numbers and charts built as physical 3D props, and every location in one connected 3D world that the camera dollies or whip-pans through. It goes from a story idea or script plus the user's own narration audio to a finished 1080×1920 MP4, using Three.js rendered through Playwright and ffmpeg. Use this whenever the user wants a new short, episode, clip or TikTok/Reel/YouTube Short "like my video", "in my style", "like ricks-clip", or wants to turn a story idea, script or voiceover into this kind of animation. Also use it to re-cut, re-time, re-caption or fix one of these shorts.
 ---
 
 # ricks-clip
@@ -8,6 +8,11 @@ description: Make vertical animated story shorts that look and cut exactly like 
 Turns a story plus the user's narration into a short that matches the reference video's look,
 pacing and captions. The numbers that define the look are in `references/style-bible.md`.
 Read that file first; you'll match the reference only if you hit those numbers.
+
+Three production rules apply to every video. They are explained in the style bible:
+1. **Simplified low-poly geometry.** Sets are clean, chunky and geometric with flat toon colours and no clutter, so the flat 2D characters are always the focal point.
+2. **Diegetic 3D data.** Every number, chart or story beat is a physical prop in the scene: a check pile, a 3D price, a lit window band, a button panel. It is never a 2D overlay. Captions are the only overlay.
+3. **Connected multi-zone staging.** All locations share one 3D world on X lanes and Z corridors. The camera dollies through windows or whip-pans between them instead of hard-cutting between locations.
 
 ## Files
 | Path | What |
@@ -18,9 +23,12 @@ Read that file first; you'll match the reference only if you hit those numbers.
 | `scripts/align_words.py` | Narration audio + script → word timings + caption chunks |
 | `scripts/analyze_reference.py` | Any video → storyboard sheet + shot-length stats (to compare a render to the reference) |
 | `engine/render.mjs` | `plan.json` → MP4 (or a stills contact sheet) |
-| `engine/src/sets.js` | Rooms and light moods. Add new sets here. |
+| `engine/src/zones.js` | Locations: living room, kitchen, office, street, glass elevator, house front. Add new zones here. |
+| `engine/src/props.js` | Diegetic data props (piles, 3D numbers, towers with window bands, elevator, button panel, coin board, bar chart, signs, cars) |
+| `engine/src/world.js` | Puts every zone and prop into one continuous coordinate space and animates prop `keys` |
 | `engine/src/character.js` | 2D character painter. Add outfits, hats and expressions here. |
-| `examples/sample_plan.json` | A 6-second, 5-shot plan showing every feature |
+| `examples/sample_plan.json` | 6 s, house rooms, auto layout |
+| `examples/multizone_plan.json` | 9.6 s: office → dolly through the window → street tower → whip-pan → glass elevator ride, with growing data props |
 
 Run all commands from this skill's directory. Run `bash scripts/setup.sh` once per machine.
 
@@ -44,20 +52,37 @@ python3 scripts/align_words.py narration.wav script.txt words.json
 - If the user has a transcript with word timestamps (from any transcription tool), pass it with `--words their.json` for exact timing.
 - No audio yet? Use `--no-audio script.txt words.json` to plan with draft timing, then rerun once the narration exists. Captions and cuts all key off this file, so they re-time automatically.
 
-### 3. Plan the shots
-Write `plan.json` (see `references/plan-format.md`) next to the audio and copy `captions` from `words.json`. Then build the shot list:
+### 3. Plan the world, then the shots
+Write `plan.json` (see `references/plan-format.md`) next to the audio and copy `captions` from `words.json`.
+
+**World map first (rule 3).**
+- List the story's locations and place them as zones in `world.zones`. Two layouts connect them:
+  - **Depth.** A location the character looks out at goes *behind* the interior on the same lane, 14 m back. Examples: an office window onto the street, a living room window onto the yard.
+  - **Lanes.** A location the story jumps to goes in the next lane, 16 m along X.
+- Then add the **data props (rule 2)**: every number or quantity the narration mentions becomes a keyed prop in `world.props`, timed to its word.
+  - "70 checks" is a pile whose count goes from 0 to 70.
+  - "$48,500" is a `number` counting up.
+  - "floor twelve" is a tower `highlight` climbing to 12.
+  - "all the way up" is an elevator `floor` key.
+
+**Then the shots:**
 - **Cut on captions.** Every shot's `start` equals some caption's `start`. Walk the captions and group them into shots of 1–2 captions, so most shots last 0.5–1.3 s.
   - Give a reveal or punchline 2–4 s.
   - Aim for a median shot of about 0.9 s and about 7 cuts per 10 s, as the reference does.
-- **Show what the words say.** Each shot illustrates its own caption: "the police." shows the cop, "his car" shows the car, "she hears" is a close-up on her listening.
-- **Mix the sizes** in the reference's proportions: roughly 30% face close-ups, 25% mediums, 25% wides and 20% specials (inserts, peephole POV, top-down, low-angle authority shots).
+- **Change location by moving, not cutting.**
+  - Use `camera.to` + `via` to dolly through a window into the zone behind.
+  - Use `transition: "whip"` to swing to the next lane.
+  - Hard cuts are for the rhythm *within* a location.
+- **Show what the words say.** Each shot illustrates its own caption: "the police." shows the cop, and a number shows its prop.
+- **Mix the sizes** in the reference's proportions: roughly 30% face close-ups, 25% mediums, 25% wides and 20% specials (prop inserts, peephole POV, top-down, low-angle authority shots).
   - Two consecutive shots shouldn't share both the same size and the same angle.
-- **Keep the camera moving.** Use `push` for most shots and `pan`/`orbit`/`rise` for variety. Put `whip` or `zoom` transitions on set changes, and keep the rest as hard cuts.
+- **Keep the camera moving.** Use `push` for most shots and `pan`/`orbit`/`rise` for variety.
 - **Stay consistent.** The same character keeps the same cast id, outfit and spot within a scene. Night scenes use `mood: night` throughout.
-- **Missing pieces.** If the story needs a set, prop or costume the engine lacks, add it in `sets.js` or `character.js` in the same style before planning around it:
-  - rounded `block()` shapes with ink outlines
-  - flat toon colours from the palette
-  - painted canvas textures
+- **Missing pieces.** If the story needs a zone or prop the engine lacks, add it in `zones.js` or `props.js` first. Follow rule 1:
+  - a few rounded `block()`s, cylinders and cones
+  - flat palette colours and ink outlines
+  - no textures beyond a bold pattern, no clutter
+  - make it keyable if it carries data
 
 ### 4. Check before rendering
 Render stills, then look at the sheet:
@@ -66,6 +91,7 @@ node engine/render.mjs work/plan.json work/check.jpg --scale 0.5 --stills 0.5
 ```
 Fix what you see before a full render:
 - the camera inside furniture, or the subject blocked by furniture
+- a travel or whip passing through a solid wall instead of an opening (check those shots at `--stills 0.1`)
 - the subject cut off at the frame edge
 - the caption covering a face in a close-up (nudge the camera with `offset`)
 - an empty frame
@@ -92,6 +118,6 @@ python3 scripts/analyze_reference.py work/final.mp4 work/analysis
 - Send the user the preview plus the storyboard sheet and ask what to change. Iterate in versions (`v1`, `v2`…) and keep the old ones.
 
 ## Notes
-- Characters are 2D canvas drawings shown as camera-facing billboards in the 3D room. That's deliberate, because it's what makes the look. Don't model them in 3D.
+- Characters are 2D canvas drawings shown as camera-facing billboards in the 3D world. That's deliberate, because it's what makes the look. Don't model them in 3D.
 - Write explicit `camera.from/to` only when a preset can't get the shot.
 - If the user hands you a new reference video, run `analyze_reference.py` on it first. Then update the style bible's numbers if they intend it as the new target.
