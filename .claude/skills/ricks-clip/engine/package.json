@@ -1,0 +1,9 @@
+{
+  "name": "ricks-clip-engine",
+  "private": true,
+  "description": "Three.js + Playwright renderer for ricks-clip story shorts",
+  "dependencies": {
+    "@fontsource/nunito": "5.1.0",
+    "three": "0.170.0"
+  }
+}

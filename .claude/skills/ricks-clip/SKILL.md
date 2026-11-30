@@ -1,0 +1,97 @@
+---
+name: ricks-clip
+description: Make vertical animated story shorts that look and cut exactly like the user's reference video. The look is flat white-ball-head stick-figure characters inside cosy 3D-rendered pastel rooms, with a fast cut every ~0.9 s, one-word pop-up captions, a narrated mystery and a twist ending. It goes from a story idea or script plus the user's own narration audio to a finished 1080×1920 MP4, using Three.js rendered through Playwright and ffmpeg. Use this whenever the user wants a new short, episode, clip or TikTok/Reel/YouTube Short "like my video", "in my style", "like ricks-clip", or wants to turn a story idea, script or voiceover into this kind of animation. Also use it to re-cut, re-time, re-caption or fix one of these shorts.
+---
+
+# ricks-clip
+
+Turns a story plus the user's narration into a short that matches the reference video's look,
+pacing and captions. The numbers that define the look are in `references/style-bible.md`.
+Read that file first; you'll match the reference only if you hit those numbers.
+
+## Files
+| Path | What |
+|---|---|
+| `references/style-bible.md` | Measured pacing, shot mix, caption spec, cast, sets, palette, story shape |
+| `references/plan-format.md` | The `plan.json` the renderer reads: cast, captions, shots, camera presets |
+| `scripts/setup.sh` | One-time install (three.js, font) and checks for ffmpeg and Playwright |
+| `scripts/align_words.py` | Narration audio + script → word timings + caption chunks |
+| `scripts/analyze_reference.py` | Any video → storyboard sheet + shot-length stats (to compare a render to the reference) |
+| `engine/render.mjs` | `plan.json` → MP4 (or a stills contact sheet) |
+| `engine/src/sets.js` | Rooms and light moods. Add new sets here. |
+| `engine/src/character.js` | 2D character painter. Add outfits, hats and expressions here. |
+| `examples/sample_plan.json` | A 6-second, 5-shot plan showing every feature |
+
+Run all commands from this skill's directory. Run `bash scripts/setup.sh` once per machine.
+
+## Workflow
+
+### 1. Story and script
+If the user has only an idea, write the script to the story shape in the style bible:
+- Aim for ~160 words for ~58 s.
+- Open with a one-sentence hook that states the whole premise.
+- Escalate, have the turn fail funnily, then deliver a twist that recontextualises the opening, with the punchline as the last line.
+- Use short, plain sentences, because every word becomes an on-screen caption.
+
+Show the script to the user. They record the narration, and the skill never generates the voice.
+Save the script as `script.txt` with exactly the words spoken.
+
+### 2. Time the words
+```bash
+python3 scripts/align_words.py narration.wav script.txt words.json
+```
+- This estimates word times offline from the pauses in the audio.
+- If the user has a transcript with word timestamps (from any transcription tool), pass it with `--words their.json` for exact timing.
+- No audio yet? Use `--no-audio script.txt words.json` to plan with draft timing, then rerun once the narration exists. Captions and cuts all key off this file, so they re-time automatically.
+
+### 3. Plan the shots
+Write `plan.json` (see `references/plan-format.md`) next to the audio and copy `captions` from `words.json`. Then build the shot list:
+- **Cut on captions.** Every shot's `start` equals some caption's `start`. Walk the captions and group them into shots of 1–2 captions, so most shots last 0.5–1.3 s.
+  - Give a reveal or punchline 2–4 s.
+  - Aim for a median shot of about 0.9 s and about 7 cuts per 10 s, as the reference does.
+- **Show what the words say.** Each shot illustrates its own caption: "the police." shows the cop, "his car" shows the car, "she hears" is a close-up on her listening.
+- **Mix the sizes** in the reference's proportions: roughly 30% face close-ups, 25% mediums, 25% wides and 20% specials (inserts, peephole POV, top-down, low-angle authority shots).
+  - Two consecutive shots shouldn't share both the same size and the same angle.
+- **Keep the camera moving.** Use `push` for most shots and `pan`/`orbit`/`rise` for variety. Put `whip` or `zoom` transitions on set changes, and keep the rest as hard cuts.
+- **Stay consistent.** The same character keeps the same cast id, outfit and spot within a scene. Night scenes use `mood: night` throughout.
+- **Missing pieces.** If the story needs a set, prop or costume the engine lacks, add it in `sets.js` or `character.js` in the same style before planning around it:
+  - rounded `block()` shapes with ink outlines
+  - flat toon colours from the palette
+  - painted canvas textures
+
+### 4. Check before rendering
+Render stills, then look at the sheet:
+```bash
+node engine/render.mjs work/plan.json work/check.jpg --scale 0.5 --stills 0.5
+```
+Fix what you see before a full render:
+- the camera inside furniture, or the subject blocked by furniture
+- the subject cut off at the frame edge
+- the caption covering a face in a close-up (nudge the camera with `offset`)
+- an empty frame
+- the wrong mood
+
+Repeat until every still reads clearly on its own.
+
+### 5. Render
+```bash
+node engine/render.mjs work/plan.json work/preview.mp4 --scale 0.5   # fast preview, ~0.2 s/frame
+node engine/render.mjs work/plan.json work/final.mp4                 # 1080x1920
+```
+- A 60 s preview takes about 6 minutes in a cloud sandbox.
+- The full-resolution render is roughly 3× slower. Run it on the user's own machine when you can.
+- The renderer grades the video (saturation, vignette, grain) and muxes `audio` at the end.
+- Use `--from`/`--to` (frame numbers) to re-render a section.
+
+### 6. Compare with the reference
+```bash
+python3 scripts/analyze_reference.py work/final.mp4 work/analysis
+```
+- Compare `shots.json` against the style bible's pacing table.
+- Put the storyboard next to the reference's and fix the biggest difference first.
+- Send the user the preview plus the storyboard sheet and ask what to change. Iterate in versions (`v1`, `v2`…) and keep the old ones.
+
+## Notes
+- Characters are 2D canvas drawings shown as camera-facing billboards in the 3D room. That's deliberate, because it's what makes the look. Don't model them in 3D.
+- Write explicit `camera.from/to` only when a preset can't get the shot.
+- If the user hands you a new reference video, run `analyze_reference.py` on it first. Then update the style bible's numbers if they intend it as the new target.
