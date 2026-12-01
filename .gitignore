@@ -1,0 +1,3 @@
+films/*-film/node_modules/
+films/*/node_modules/
+films/*/out/
