@@ -27,6 +27,16 @@
      0,
      -14
     ]
+   },
+   {
+    "id": "bank",
+    "type": "glass_elevator",
+    "at": [
+     0,
+     -20
+    ],
+    "floors": 19,
+    "plaza": false
    }
   ],
   "props": [
@@ -68,27 +78,17 @@
     ]
    },
    {
-    "id": "bank",
-    "type": "tower",
-    "zone": "street",
-    "at": [
-     0,
-     -9.5
-    ],
-    "floors": 19,
-    "width": 6,
-    "depth": 6,
-    "color": "#c9d3de",
+    "ref": "bank.tower",
     "keys": [
      {
-      "t": 11.5,
+      "t": 8.0,
       "highlight": [
        1,
        1
       ]
      },
      {
-      "t": 14.0,
+      "t": 13.0,
       "highlight": [
        12,
        12
@@ -97,26 +97,17 @@
     ]
    },
    {
-    "id": "lift",
-    "type": "elevator",
-    "zone": "street",
-    "at": [
-     4.3,
-     -7.8
-    ],
-    "floors": 19,
-    "floorHeight": 1.0,
-    "floor": 1,
+    "ref": "bank.lift",
     "keys": [
      {
-      "t": 18.0,
+      "t": 26.0,
       "floor": 1,
       "lit": [
        19
       ]
      },
      {
-      "t": 24.5,
+      "t": 37.5,
       "floor": 19
      }
     ]
@@ -137,27 +128,27 @@
   {
    "text": "until",
    "start": 3.0,
-   "end": 11.5
+   "end": 8.0
   },
   {
    "text": "floor twelve",
-   "start": 11.5,
-   "end": 16.0
+   "start": 8.0,
+   "end": 15.0
   },
   {
    "text": "so he went",
-   "start": 16.0,
-   "end": 18.0
+   "start": 15.0,
+   "end": 26.0
   },
   {
    "text": "all the way",
-   "start": 18.0,
-   "end": 24.5
+   "start": 26.0,
+   "end": 37.5
   },
   {
    "text": "up.",
-   "start": 24.5,
-   "end": 27.0
+   "start": 37.5,
+   "end": 41.0
   }
  ],
  "shots": [
@@ -208,77 +199,96 @@
   },
   {
    "start": 6.0,
-   "end": 16.0,
-   "set": "street",
+   "end": 15.0,
+   "set": "bank",
    "mood": "day",
-   "glide": {
-    "via": [
-     [
-      -0.4,
-      -0.6,
-      2.4
-     ],
-     [
-      0.3,
-      -2.6,
-      2.2
-     ],
-     [
-      0.3,
-      -3.8,
-      2.2
-     ]
-    ]
-   },
    "camera": {
-    "subject": "bank",
-    "size": "aerial",
-    "lens": "wide",
-    "angle": "low",
-    "move": "rise"
+    "pos": [
+     0,
+     11,
+     1.7
+    ],
+    "target": [
+     0,
+     0,
+     21
+    ],
+    "fov": 68
    }
   },
   {
-   "start": 16.0,
-   "end": 24.0,
-   "set": "street",
+   "start": 15.0,
+   "end": 21.0,
+   "set": "bank",
    "mood": "day",
    "actors": [
     {
      "cast": "dad",
-     "at": [
-      4.3,
-      -7.8
-     ],
-     "ride": "lift",
-     "expr": "shock",
+     "at": "plaza",
+     "to": "entrance",
+     "expr": "worried",
      "jump": true
     }
    ],
    "camera": {
-    "subject": "lift",
-    "size": "establish",
-    "az": -20
+    "subject": "dad",
+    "size": "wide",
+    "az": 20
    }
   },
   {
-   "start": 24.0,
-   "end": 27.0,
-   "set": "street",
+   "start": 21.0,
+   "end": 25.5,
+   "set": "bank",
    "mood": "day",
    "actors": [
     {
      "cast": "dad",
-     "at": [
-      4.3,
-      -7.8
-     ],
-     "ride": "lift",
+     "at": "entrance",
+     "to": "lift",
+     "expr": "worried"
+    }
+   ],
+   "camera": {
+    "subject": "dad",
+    "size": "wide",
+    "az": 90
+   }
+  },
+  {
+   "start": 25.5,
+   "end": 38.0,
+   "set": "bank",
+   "mood": "day",
+   "actors": [
+    {
+     "cast": "dad",
+     "at": "lift",
+     "ride": "bank.lift",
+     "expr": "shock"
+    }
+   ],
+   "camera": {
+    "subject": "bank.lift",
+    "size": "aerial",
+    "az": 0
+   }
+  },
+  {
+   "start": 38.0,
+   "end": 41.0,
+   "set": "bank",
+   "mood": "day",
+   "actors": [
+    {
+     "cast": "dad",
+     "at": "lift",
+     "ride": "bank.lift",
      "expr": "happy"
     }
    ],
    "camera": {
-    "subject": "lift.panel",
+    "subject": "bank.lift.panel",
     "size": "cu",
     "az": 0,
     "move": "push"

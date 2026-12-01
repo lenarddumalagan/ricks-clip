@@ -10,11 +10,13 @@ and captions, filmed as one continuous take. The numbers that define the look ar
 Read that file first; you'll match the reference only if you hit those numbers.
 
 Four production rules apply to every video. They are explained in the style bible:
-1. **Simplified low-poly geometry.** Sets are clean, chunky and geometric with flat toon colours and no clutter, so the flat 2D characters are always the focal point.
+1. **Simplified low-poly geometry, real buildings.** Sets are clean, chunky and geometric with flat toon colours and no clutter, so the flat 2D characters are always the focal point.
+   - Rooms are closed, with thick walls, ceilings and real doorways. Buildings have real insides: the glass elevator rides up inside the tower's atrium.
+   - The camera stays inside the room it films, so nothing ever looks cut open.
 2. **Diegetic 3D data.** Every number, chart or story beat is a physical prop in the scene: a check pile, a 3D price, a lit window band, a button panel. It is never a 2D overlay. Captions are the only overlay.
-3. **Connected multi-zone staging.** All locations share one 3D world on X lanes and Z corridors, with real windows and doorways between them.
+3. **Connected multi-zone staging.** All locations share one 3D world, connected the way real places are: doorways between rooms, an office window onto the street, a tower entrance on that street. Glides route through those openings automatically.
 4. **One continuous take.** There are no cuts, no fades and no blur or whip transitions. The camera glides smoothly and unhurriedly from one framing to the next, through those openings.
-   - On-screen motion peaks at ~40°/s.
+   - On-screen motion peaks at ~55°/s, brisk but smooth.
    - Moves ease in and out.
    - Mid-flight the camera looks where it is going.
    - Characters persist and walk on camera.
@@ -33,7 +35,7 @@ Four production rules apply to every video. They are explained in the style bibl
 | `engine/src/world.js` | Puts every zone and prop into one continuous coordinate space and animates prop `keys` |
 | `engine/src/character.js` | 2D character painter. Add outfits, hats and expressions here. |
 | `examples/sample_plan.json` | 19 s: living room → doorway → kitchen, with the dad walking on camera |
-| `examples/multizone_plan.json` | 27 s: office → glide out the window → street tower → the glass elevator on its side, with growing data props |
+| `examples/multizone_plan.json` | 41 s: office → out the window → tower band climbing → in through the entrance → lobby → elevator ride inside the atrium |
 
 Run all commands from this skill's directory. Run `bash scripts/setup.sh` once per machine.
 
@@ -63,8 +65,8 @@ Write `plan.json` (see `references/plan-format.md`) next to the audio and copy `
 **World map first (rule 3).**
 - List the story's locations and place them as zones in `world.zones`. Glide time grows with distance, so put locations the story moves between **close together**:
   - **Depth.** A location the character looks out at goes *behind* the interior, 14 m back. Examples: an office window onto the street, a living room window onto the yard.
-  - **Side by side.** Rooms the story walks between share a wall with a doorway, e.g. living room `[0,0]` and kitchen `[6.4,0]`.
-  - **Attached.** A story device goes on the location, not in a far lane. For example, put the glass elevator on the side of the tower as a prop in the street zone.
+  - **Side by side.** Rooms the story walks between share a wall with a doorway, e.g. living room `[0,0]` and kitchen `[6.3,0]`.
+  - **Natural nesting.** Put things where they really are. The elevator is inside the building, so use the `glass_elevator` zone (a real tower with an entrance, lobby and atrium) with its front on the street's sidewalk, e.g. street `[0,-14]` and tower zone `[0,-20]` with `plaza: false`.
   - **Lanes.** Use separate lanes 16 m apart only for locations the camera never travels between often.
 - Then add the **data props (rule 2)**: every number or quantity the narration mentions becomes a keyed prop in `world.props`, timed to its word.
   - "70 checks" is a pile whose count goes from 0 to 70.
@@ -78,7 +80,11 @@ Write `plan.json` (see `references/plan-format.md`) next to the audio and copy `
   - Beats run ~2.5–5 s, so a 58 s video has about 12–20.
   - A small reframe on the same subject fits in 2–3 s. Crossing a room needs 4–6 s. Flying through a window to another zone needs 6–10 s.
   - The motion check tells you exactly.
-- **Route glides through openings.** When the next beat is in another zone, give it `glide.via` waypoints through the window or doorway, and above furniture.
+- **Openings are automatic.** Glides between rooms, or into and out of buildings, route through the real doorway, window or entrance by themselves. Add `glide.via` only to steer around furniture or shape a crane move.
+- **Stage it like a real camera operator would.**
+  - Watch someone walk through a doorway from the room they leave, then follow them into the next room.
+  - Film a tall building from across the street looking up, not by flying 30 m up and down past its facade.
+  - Let a character pause (e.g. at an entrance) while the camera arrives, then walk.
 - **Move people by walking.** Characters persist. Use `to` for any move the camera might see, at ≤ ~1.2 m/s, framed medium or wider.
 - **Show what the words say.** Each beat illustrates its captions: "the police." frames the cop, and a number frames its prop as it changes.
 - **Vary the framing** using the reference's mix: roughly 30% face close-ups, 25% mediums, 25% wides and 20% specials (prop inserts, peephole POV, top-down, low-angle authority shots).
@@ -114,7 +120,8 @@ node engine/render.mjs work/plan.json work/check.jpg --scale 0.5 --stills 0.5
 ```
 Fix what you see before a full render:
 - the camera inside furniture, or the subject blocked by furniture
-- a glide passing through a solid wall instead of an opening (check glides at `--stills 0.1`)
+- a glide grazing a wall or a door jamb (check glides at `--stills 0.1`)
+- anything that looks unnatural: a lift outside its building, a room you can see out of through a missing wall, a character floating or walking through furniture
 - a character popping in or out (they persist; use `to` or `hide` while off camera)
 - the subject cut off at the frame edge
 - the caption covering a face in a close-up (nudge the camera with `offset`)

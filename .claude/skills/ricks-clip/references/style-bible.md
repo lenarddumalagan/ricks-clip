@@ -16,7 +16,7 @@ unbroken camera move through the connected world. Keep the reference's *energy* 
   - A video of ~58 s has about 12–20 beats.
   - Small framing changes (same subject, a new size or angle) fit in 2–3 s.
   - Crossing a room or flying through a window needs 6–10 s. The motion check gives the exact figure.
-- **Calm camera.** On-screen motion peaks at ~40°/s (`plan.motion.maxMotion`).
+- **Brisk but smooth camera.** On-screen motion peaks at ~55°/s (`plan.motion.maxMotion`).
   - Glides ease in, cruise, and ease out (peak speed only 1.4× average).
   - The camera turns to look where it is going while flying through openings, and never spins.
 - **Life comes from the scene, not the edit.** The rhythm the cuts gave is carried by:
@@ -76,6 +76,7 @@ unbroken camera move through the connected world. Keep the reference's *energy* 
    - Build from a few chunky rounded `block()`s, cylinders and cones with flat toon colours and ink outlines.
    - Allowed: a bold pattern from the reference, like the kitchen's checker floor, and painted corner shading.
    - Not allowed: wood grain, wallpaper stripes, brick textures, tiny knick-knacks or more than ~6 props per room. If a prop doesn't serve the story or the composition, leave it out.
+   - **Real buildings, not stage sets.** Rooms are closed: four thick walls, a ceiling, and doorways and windows with frames. Buildings have insides: an office tower has an entrance, a lobby and an atrium. Things that belong inside a building are inside it; the glass elevator rides up *inside* the atrium, never stuck on the outside. The camera never shows a cut-open wall.
 2. **Diegetic 3D data and props.** Numbers, charts and story beats are built into the 3D scenery as physical props, never flat 2D overlays.
    - Examples: stacked check piles, a 19-floor elevator button panel, highlighted skyscraper window bands, coin boards, extruded 3D price tags, physical bar charts.
    - The only 2D overlay allowed is the narration caption.
@@ -84,7 +85,7 @@ unbroken camera move through the connected world. Keep the reference's *energy* 
    - Example locations: office interior, skyscraper street, glass elevator shaft.
    - Layout: zones sit along shared Z-depth corridors (one behind another, joined by real window openings) and X-axis lanes (side by side, 16 m apart).
    - This lets the camera glide through a window into the next location, or along a lane to the next one. Every location change is a camera move; there are no cuts at all.
-   - Plan the world map first, then the beats. Put the locations a story moves between close together (an elevator on the side of the tower, the kitchen through a doorway next to the living room), so the glides between them stay short and calm.
+   - Plan the world map first, then the beats. Put the locations a story moves between close together and connect them the way real places connect: the kitchen through a doorway next to the living room, the office window looking onto the street, the tower's entrance on that street. Then the camera follows a path a real camera could take.
 4. **One continuous take.** No cuts, fades or blur/whip transitions. Smooth, unhurried camera moves only. See Pacing above.
 
 ## Story shape (the reference)

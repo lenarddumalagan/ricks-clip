@@ -1,40 +1,85 @@
 // Zones = locations. All zones live in ONE continuous world (see world.js); each builder
-// works in zone-local metres and returns { group, spots, seatY, props }.
-// Interiors: x -3..3, z -3..3, back wall z=-3 with REAL window openings, left wall x=-3,
-// front (+z) and right side open like a dollhouse cut, so the camera can travel along
-// the shared +z corridor between lanes and dolly through back windows into the zone behind.
+// works in zone-local metres and returns { group, spots, seatY, lights, rooms, portals }.
+// Interiors are REAL rooms: four thick walls, a ceiling, and real openings (doorways,
+// windows). Default footprint x -3..3, z -3..4 (back wall z=-3). The camera stays inside a
+// room while it films someone in it, and travels between rooms only through openings
+// (`portals`, used by the automatic glide routing).
 import * as THREE from 'three';
 import { block, cylinder, sphere, cone, toon, wall, panel, glass, glow, labelTex, canvasTex, INK } from './materials.js';
 
-const H = 3;
+const T = 0.15; // wall thickness
 
-function aoWash(w, h) {
+function aoWash() {
   // soft painted AO toward corners: lighting depth, not surface clutter
   const tex = canvasTex(256, 128, (c, W, Hh) => {
     let gr = c.createLinearGradient(0, 0, 0, Hh); gr.addColorStop(0, 'rgba(40,20,40,.22)'); gr.addColorStop(0.25, 'rgba(0,0,0,0)'); gr.addColorStop(0.8, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(40,20,40,.2)');
     c.fillStyle = gr; c.fillRect(0, 0, W, Hh);
-    gr = c.createLinearGradient(0, 0, W, 0); gr.addColorStop(0, 'rgba(40,20,40,.25)'); gr.addColorStop(0.15, 'rgba(0,0,0,0)'); gr.addColorStop(0.85, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(40,20,40,.1)');
+    gr = c.createLinearGradient(0, 0, W, 0); gr.addColorStop(0, 'rgba(40,20,40,.25)'); gr.addColorStop(0.15, 'rgba(0,0,0,0)'); gr.addColorStop(0.85, 'rgba(0,0,0,0)'); gr.addColorStop(1, 'rgba(40,20,40,.25)');
     c.fillStyle = gr; c.fillRect(0, 0, W, Hh);
   });
   return new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false });
 }
 
-// Room shell: back wall (with openings), left wall, floor slab, ceiling, trims.
-function room(g, { wallColor, leftColor, floor, backHoles = [], leftHoles = [], trim = '#f4efe4', ceiling = true }) {
-  const back = wall(6, H, wallColor, backHoles); back.position.set(0, 0, -3); g.add(back);
-  const left = wall(6, H, leftColor || wallColor, leftHoles); left.position.set(-3, 0, 0); left.rotation.y = Math.PI / 2; g.add(left);
-  g.add(floor);
-  g.add(block([6, 0.12, 0.05], trim, [0, 0, -2.97]), block([0.05, 0.12, 6], trim, [-2.97, 0, 0]));
-  if (ceiling) { const c = panel(6, 6, toon('#f6f1e6', { side: THREE.DoubleSide }), [0, H, 0], [Math.PI / 2, 0, 0]); g.add(c); }
-  const ao = aoWash();
-  const aoBack = panel(6, H, ao, [0, H / 2, -2.99]); g.add(aoBack);
-  const aoLeft = panel(6, H, ao, [-2.99, H / 2, 0], [0, Math.PI / 2, 0]); g.add(aoLeft);
+// Thick wall (extruded) with openings. Local x runs along the wall, centred; y up.
+export function thickWall(len, h, color, holes = [], o = {}) {
+  const s = new THREE.Shape();
+  s.moveTo(-len / 2, 0); s.lineTo(len / 2, 0); s.lineTo(len / 2, h); s.lineTo(-len / 2, h); s.closePath();
+  for (const ho of holes) {
+    const p = new THREE.Path();
+    p.moveTo(ho.x - ho.w / 2, ho.y); p.lineTo(ho.x + ho.w / 2, ho.y); p.lineTo(ho.x + ho.w / 2, ho.y + ho.h); p.lineTo(ho.x - ho.w / 2, ho.y + ho.h); p.closePath();
+    s.holes.push(p);
+  }
+  const geo = new THREE.ExtrudeGeometry(s, { depth: o.thickness ?? T, bevelEnabled: false });
+  geo.translate(0, 0, -(o.thickness ?? T) / 2);
+  const m = new THREE.Mesh(geo, toon(color));
+  m.castShadow = false; m.receiveShadow = true;   // architecture never darkens the interior
+  const g = new THREE.Group(); g.add(m);
+  const fc = o.frameColor || '#f7f3ea', t = 0.07, dz = (o.thickness ?? T) + 0.05;
+  for (const ho of holes) {
+    if (ho.y > 0.01) g.add(block([ho.w + 2 * t, t, dz], fc, [ho.x, ho.y - t, 0], { castShadow: false }));
+    g.add(block([ho.w + 2 * t, t, dz], fc, [ho.x, ho.y + ho.h, 0], { castShadow: false }));
+    g.add(block([t, ho.h, dz], fc, [ho.x - ho.w / 2 - t / 2, ho.y, 0], { castShadow: false }), block([t, ho.h, dz], fc, [ho.x + ho.w / 2 + t / 2, ho.y, 0], { castShadow: false }));
+  }
+  return g;
 }
-function flatFloor(color, w = 6, d = 6) { return block([w, 0.06, d], color, [0, -0.06, 0], { ink: false, castShadow: false, radius: 0.01 }); }
-function checkerFloor(a, b, n = 8) {
-  const tex = canvasTex(128, 128, (c) => { for (let y = 0; y < 2; y++) for (let x = 0; x < 2; x++) { c.fillStyle = (x + y) % 2 ? b : a; c.fillRect(x * 64, y * 64, 64, 64); } }, [n / 2, n / 2]);
+
+// A closed room. Openings per wall: back/front hole.x = world x; left/right hole.x = world z.
+// Returns the room box and its portals (one per opening, with the outward normal).
+function room(g, { x0 = -3, x1 = 3, z0 = -3, z1 = 4, h = 3.2, wallColor, leftColor, rightColor, frontColor,
+  floorColor = '#c99a62', floorMap = null, back = [], front = [], left = [], right = [], trim = '#f4efe4', ceiling = '#f6f1e6' }) {
+  const W = x1 - x0, D = z1 - z0, xm = (x0 + x1) / 2, zm = (z0 + z1) / 2;
+  const sides = [
+    { holes: back, len: W, color: wallColor, pos: [xm, z0 - T / 2], rot: 0, n: [0, -1], along: (hx) => hx - xm, inner: [0, 1] },
+    { holes: front, len: W, color: frontColor || wallColor, pos: [xm, z1 + T / 2], rot: 0, n: [0, 1], along: (hx) => hx - xm, inner: [0, -1] },
+    { holes: left, len: D, color: leftColor || wallColor, pos: [x0 - T / 2, zm], rot: -Math.PI / 2, n: [-1, 0], along: (hz) => hz - zm, inner: [1, 0] },
+    { holes: right, len: D, color: rightColor || wallColor, pos: [x1 + T / 2, zm], rot: -Math.PI / 2, n: [1, 0], along: (hz) => hz - zm, inner: [-1, 0] },
+  ];
+  const portals = [];
+  const ao = aoWash();
+  for (const sd of sides) {
+    const holes = sd.holes.map((ho) => ({ ...ho, x: sd.along(ho.x) }));
+    const w = thickWall(sd.len + 2 * T, h, sd.color, holes);
+    w.position.set(sd.pos[0], 0, sd.pos[1]); w.rotation.y = sd.rot; g.add(w);
+    const a = panel(sd.len, h, ao, [sd.pos[0] + sd.inner[0] * (T / 2 + 0.005), h / 2, sd.pos[1] + sd.inner[1] * (T / 2 + 0.005)], [0, sd.rot === 0 ? (sd.inner[1] > 0 ? 0 : Math.PI) : (sd.inner[0] > 0 ? Math.PI / 2 : -Math.PI / 2), 0]);
+    g.add(a);
+    // skirting
+    const sk = sd.rot === 0 ? [sd.len, 0.12, 0.04] : [0.04, 0.12, sd.len];
+    g.add(block(sk, trim, [sd.pos[0] + sd.inner[0] * (T / 2 + 0.02), 0, sd.pos[1] + sd.inner[1] * (T / 2 + 0.02)], { castShadow: false }));
+    for (const ho of sd.holes) {
+      const c = sd.rot === 0 ? [ho.x, sd.pos[1]] : [sd.pos[0], ho.x];
+      portals.push({ p: c, y0: ho.y, y1: ho.y + ho.h, w: ho.w, n: sd.n, door: ho.y < 0.05 });
+    }
+  }
+  const floor = floorMap ? panel(W, D, toon('#ffffff', { map: floorMap }), [xm, 0.001, zm], [-Math.PI / 2, 0, 0])
+    : block([W + 2 * T, 0.06, D + 2 * T], floorColor, [xm, -0.06, zm], { ink: false, castShadow: false, radius: 0.01 });
+  g.add(floor);
+  if (ceiling) { const c = block([W + 2 * T, 0.1, D + 2 * T], ceiling, [xm, h, zm], { ink: false, castShadow: false, radius: 0.01 }); g.add(c); }
+  return { rooms: [{ min: [x0, z0], max: [x1, z1], h }], portals };
+}
+function checkerTex(a, b, n) {
+  const tex = canvasTex(128, 128, (c) => { for (let y = 0; y < 2; y++) for (let x = 0; x < 2; x++) { c.fillStyle = (x + y) % 2 ? b : a; c.fillRect(x * 64, y * 64, 64, 64); } }, [n[0] / 2, n[1] / 2]);
   tex.magFilter = THREE.NearestFilter;
-  return panel(6, 6, toon('#ffffff', { map: tex }), [0, 0.001, 0], [-Math.PI / 2, 0, 0]);
+  return tex;
 }
 function curtains(g, x, y, w, h, color) {
   for (const s of [-1, 1]) g.add(block([0.36, h + 0.5, 0.1], color, [x + s * (w / 2 + 0.18), y - 0.25, -2.88], { radius: 0.05 }));
@@ -62,7 +107,7 @@ function door(g, x, z, color = '#fbfbf6', rotY = 0) {
 export const ZONES = {
   living_room(mood) {
     const g = new THREE.Group();
-    room(g, { wallColor: '#efe6d2', floor: flatFloor('#c99a62'), backHoles: [{ x: 1.4, y: 0.95, w: 1.7, h: 1.4 }] });
+    const shell = room(g, { wallColor: '#efe6d2', floorColor: '#c99a62', back: [{ x: 1.4, y: 0.95, w: 1.7, h: 1.4 }], right: [{ x: -0.2, y: 0, w: 1.2, h: 2.3 }] });
     g.add(block([3.6, 0.02, 3.0], '#b8402f', [0.2, 0, -0.3], { ink: false, castShadow: false, radius: 0.005 }));
     g.add(block([3.3, 0.025, 2.7], '#efe7dc', [0.2, 0, -0.3], { ink: false, castShadow: false, radius: 0.005 }));
     curtains(g, 1.4, 0.95, 1.7, 1.4, '#f2b632');
@@ -76,14 +121,13 @@ export const ZONES = {
     g.add(cylinder(0.18, 0.2, 0.04, '#2d2f3a', [1.75, 0, -2.5]), cylinder(0.02, 0.02, 1.45, '#2d2f3a', [1.75, 0.04, -2.5]));
     g.add(cylinder(0.17, 0.3, 0.32, '#e8e4dc', [1.75, 1.45, -2.5], { matOpts: mood === 'night' ? { emissive: '#ffcf7a', emissiveIntensity: 0.5 } : {} }));
     plant(g, -2.55, -2.45, 1.2);
-    return { group: g, seatY: 0.62, lights: mood === 'night' ? [[1.75, 1.6, -2.2]] : [],
-      spots: { couch: [0.1, -1.82], couch_left: [-0.5, -1.82], couch_right: [0.7, -1.82], center: [0, -0.4], front: [0.2, -0.6], window: [1.4, -2.0], lamp: [1.6, -2.0], plant: [-2.2, -2.0], door: [-2.4, 0.5] } };
+    return { group: g, seatY: 0.62, lights: mood === 'night' ? [[1.75, 1.6, -2.2]] : [], ...shell,
+      spots: { couch: [0.1, -1.82], couch_left: [-0.5, -1.82], couch_right: [0.7, -1.82], center: [0, -0.4], front: [0.2, -0.6], window: [1.4, -2.0], lamp: [1.6, -2.0], plant: [-2.2, -2.0], doorway: [2.85, -0.2] } };
   },
 
   kitchen(mood) {
     const g = new THREE.Group();
-    room(g, { wallColor: '#f6d24a', floor: flatFloor('#f5f7f2'), backHoles: [{ x: -1.4, y: 1.25, w: 1.0, h: 0.9 }], leftHoles: [{ x: 0.2, y: 0, w: 1.3, h: 2.3 }] });
-    g.add(checkerFloor('#25a6a6', '#f5f7f2', 8));
+    const shell = room(g, { wallColor: '#f6d24a', floorMap: checkerTex('#25a6a6', '#f5f7f2', [8, 9]), back: [{ x: -1.4, y: 1.25, w: 1.0, h: 0.9 }], left: [{ x: -0.2, y: 0, w: 1.2, h: 2.3 }] });
     for (let i = 0; i < 4; i++) g.add(block([0.62, 0.86, 0.6], '#62c5c0', [-2.5 + i * 0.64, 0, -2.66]));
     g.add(block([2.7, 0.07, 0.68], '#fbfbf6', [-1.54, 0.86, -2.64]));
     for (let i = 0; i < 2; i++) g.add(block([0.62, 0.62, 0.36], '#62c5c0', [-2.5 + i * 0.64, 1.85, -2.8]));
@@ -93,16 +137,17 @@ export const ZONES = {
     fr.add(block([0.18, 0.2, 0.02], '#ff6b6b', [0.1, 1.45, 0.37], { radius: 0.01 }));
     fr.position.set(0.6, 0, -2.6); g.add(fr);
     door(g, 1.8, -2.95);
-    g.add(block([0.08, 0.3, 0.16], '#d8382f', [-2.95, 1.45, 1.4]));
-    g.add(cylinder(0.008, 0.008, 0.5, INK, [-0.4, 2.5, -1.3], { ink: false, castShadow: false }));
-    g.add(cylinder(0.08, 0.42, 0.3, '#3fb3b0', [-0.4, 2.22, -1.3], { castShadow: false, matOpts: { emissive: '#ffe8a8', emissiveIntensity: mood === 'night' ? 0.4 : 0.05 } }));
-    return { group: g, seatY: 0.6, lights: mood === 'night' ? [[-0.4, 2.0, -1.3]] : [],
-      spots: { counter: [-1.6, -1.9], counter_top: [-1.6, -2.6, 0.93], fridge: [0.6, -1.7], door: [1.8, -2.2], center: [0, -0.5], phone: [-2.55, 1.4], doorway: [-3.0, -0.2], window: [-1.4, -2.0] } };
+    g.add(block([0.16, 0.3, 0.08], '#d8382f', [-0.05, 1.45, -2.9]));
+    g.add(cylinder(0.008, 0.008, 0.6, INK, [-0.4, 2.6, -1.3], { ink: false, castShadow: false }));
+    g.add(cylinder(0.08, 0.42, 0.3, '#3fb3b0', [-0.4, 2.35, -1.3], { castShadow: false, matOpts: { emissive: '#ffe8a8', emissiveIntensity: mood === 'night' ? 0.4 : 0.05 } }));
+    return { group: g, seatY: 0.6, lights: mood === 'night' ? [[-0.4, 2.0, -1.3]] : [], ...shell,
+      spots: { counter: [-1.6, -1.9], counter_top: [-1.6, -2.6, 0.93], fridge: [0.6, -1.7], door: [1.8, -2.2], center: [0, -0.5], phone: [-0.05, -2.45], doorway: [-2.85, -0.2], window: [-1.4, -2.0] } };
   },
 
   office(mood) {
     const g = new THREE.Group();
-    room(g, { wallColor: '#dfe6ee', leftColor: '#c9d6e4', floor: flatFloor('#8193ab'), backHoles: [{ x: 0.3, y: 0.8, w: 3.6, h: 1.9 }], trim: '#e9eef4' });
+    const shell = room(g, { wallColor: '#dfe6ee', leftColor: '#c9d6e4', floorColor: '#8193ab', back: [{ x: 0.3, y: 0.8, w: 3.6, h: 1.9 }], trim: '#e9eef4' });
+    door(g, -2.9, 1.6, '#fbfbf6', Math.PI / 2);
     // desk faces the camera: character sits BEHIND it (spot 'desk'), window behind them
     g.add(block([1.8, 0.06, 0.8], '#b07a4a', [-0.2, 0.74, -1.0]));
     g.add(block([1.8, 0.62, 0.05], '#9a6a40', [-0.2, 0.12, -0.62]));                  // modesty panel
@@ -117,7 +162,7 @@ export const ZONES = {
     g.add(cylinder(0.18, 0.18, 1.0, '#e9eef4', [2.4, 0, -2.4]), cylinder(0.16, 0.16, 0.45, '#7fc8f8', [2.4, 1.0, -2.4], { material: glass('#7fc8f8', 0.7) }));
     const clock = cylinder(0.25, 0.25, 0.05, '#ffffff', [-1.6, 2.1, -2.97]); clock.rotation.x = Math.PI / 2; g.add(clock);
     plant(g, 2.5, -1.2, 1.1);
-    return { group: g, seatY: 0.5, lights: [],
+    return { group: g, seatY: 0.5, lights: [], ...shell,
       spots: { desk: [-0.2, -1.75], desk_side: [1.0, -1.2], desk_top: [0.25, -0.9, 0.8], desk_left: [-0.65, -0.95, 0.8], front: [-0.2, -0.1], window: [0.6, -2.4], cabinet: [-2.2, -2.0], cooler: [2.1, -2.0], center: [0.2, 0.2], door: [-2.4, 1.0] } };
   },
 
@@ -130,7 +175,7 @@ export const ZONES = {
     for (let i = 0; i < 5; i++) g.add(block([0.5, 0.01, 2.6], '#f2f2f2', [6 + i * 0.8, 0, 0], { ink: false, castShadow: false, radius: 0.002 }));
     // background towers (low-poly blocks with window bands); story towers come in as props
     const cols = ['#9fb4c8', '#c7b39a', '#8fa7a0', '#b3a0b8', '#a9b8c9'];
-    [[-14, 10, 6], [-7, 14, 5], [8.5, 11, 6], [15, 16, 5]].forEach(([x, floors, w], i) => {
+    (ctx.spec.backdrop ?? [[-16, 10, 5], [-10, 14, 5], [10, 11, 5], [16, 16, 5]]).forEach(([x, floors, w], i) => {
       ctx.addProp({ id: (ctx.zoneId + '.bg' + i), type: 'tower', at: [x, -6 - w / 2], floors, width: w, depth: w, color: cols[i % cols.length], bg: true });
     });
     for (const x of [-10, -3, 4, 11]) {
@@ -144,16 +189,16 @@ export const ZONES = {
   },
 
   glass_elevator(mood, ctx) {
-    // Plaza + building facade with an exterior glass lift (the lift is a keyable prop).
+    // Plaza in front of a hollow office tower; the glass lift rides up INSIDE its atrium.
+    // Props made: <zone>.tower (hollow tower, keyable highlight) and <zone>.lift (elevator).
     const g = new THREE.Group();
-    g.add(block([14, 0.1, 10], '#d8dde3', [0, -0.08, 0], { castShadow: false, radius: 0.01 }));
-    const floors = ctx.spec.floors || 19, fh = 1.6;
-    g.add(block([10, floors * fh + 1, 1.2], '#9fb4c8', [0, 0, -3.6]));
-    for (let f = 0; f < floors; f++) g.add(block([9.2, fh * 0.5, 0.05], '#33476b', [0, f * fh + 0.6, -2.98], { ink: false, castShadow: false, radius: 0.005 }));
-    ctx.addProp({ id: ctx.zoneId + '.lift', type: 'elevator', at: [0, -1.6], floors, floorHeight: fh, floor: ctx.spec.startFloor || 1 });
-    plant(g, -3.5, 1.5, 1.4); plant(g, 3.5, 1.5, 1.4);
+    if (ctx.spec.plaza !== false) g.add(block([24, 0.1, 20], '#d8dde3', [0, -0.08, 2], { castShadow: false, radius: 0.01 }));
+    const floors = ctx.spec.floors || 19, fh = 3, W = 12, D = 12;
+    ctx.addProp({ id: ctx.zoneId + '.tower', type: 'tower', hollow: true, at: [0, -D / 2], floors, floorHeight: fh, width: W, depth: D, color: ctx.spec.color || '#c9d3de' });
+    ctx.addProp({ id: ctx.zoneId + '.lift', type: 'elevator', at: [0, -D + 2.0], floors, floorHeight: fh, floor: ctx.spec.startFloor || 1 });
+    plant(g, -3.5, 2.5, 1.4); plant(g, 3.5, 2.5, 1.4);
     return { group: g, seatY: 0.45, lights: [],
-      spots: { plaza: [0, 2.5], lift: [0, -1.6], lift_door: [0, -0.6], left: [-3, 1.5], right: [3, 1.5] } };
+      spots: { plaza: [0, 4], entrance: [0, 0.8], lobby: [0, -3.5], desk: [-3, -4], lift: [0, -D + 2.0], lift_door: [0, -D + 3.6], left: [-3, 3], right: [3, 3] } };
   },
 
   house_front(mood) {

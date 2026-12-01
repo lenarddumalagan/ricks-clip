@@ -7,6 +7,7 @@
 import * as THREE from 'three';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import { block, cylinder, sphere, toon, glow, glass, inkMaterial, labelTex, textGeo, INK } from './materials.js';
+import { thickWall } from './zones.js';
 
 const rnd = (seed) => () => ((seed = (seed * 16807) % 2147483647) / 2147483647);
 
@@ -82,23 +83,51 @@ function buttonPanel(spec) {
 // ---------------------------------------------------------------- tower with window bands
 function tower(spec) {
   const floors = spec.floors || 19, fh = spec.floorHeight || 1.0, w = spec.width || 6, d = spec.depth || 6;
-  const Ht = floors * fh + 0.6;
+  const Ht = floors * fh + 0.6, hollow = !!spec.hollow, col = spec.color || '#9fb4c8';
   const g = new THREE.Group();
-  g.add(block([w, Ht, d], spec.color || '#9fb4c8', [0, 0, 0], { radius: 0.05 }));
-  g.add(block([w * 0.7, 0.5, d * 0.7], spec.roofColor || '#7d8fa3', [0, Ht, 0]));
+  let rooms = [], portals = [], outer = d / 2;
+  if (!hollow) {
+    g.add(block([w, Ht, d], col, [0, 0, 0], { radius: 0.05 }));
+  } else {
+    // A REAL building: thick shell, entrance, lobby, open atrium with a balcony per floor.
+    const t = 0.3, door = { w: 3.2, h: 2.8 };
+    const add = (o, x, z, r = 0) => { o.position.set(x, 0, z); o.rotation.y = r; g.add(o); };
+    add(thickWall(w, Ht, col, [{ x: 0, y: 0, ...door }], { thickness: t }), 0, d / 2 - t / 2);
+    add(thickWall(w, Ht, col, [], { thickness: t }), 0, -d / 2 + t / 2);
+    add(thickWall(d - 2 * t, Ht, col, [], { thickness: t }), -w / 2 + t / 2, 0, -Math.PI / 2);
+    add(thickWall(d - 2 * t, Ht, col, [], { thickness: t }), w / 2 - t / 2, 0, -Math.PI / 2);
+    g.add(block([w, 0.3, d], spec.roofColor || '#7d8fa3', [0, Ht, 0], { castShadow: false, radius: 0.02 }));
+    g.add(block([w - 2 * t, 0.06, d - 2 * t], '#e2ddd5', [0, -0.05, 0], { ink: false, castShadow: false, radius: 0.01 }));
+    for (let f = 1; f < floors; f++) {
+      const y = f * fh;
+      for (const sx of [-1, 1]) {
+        g.add(block([2.0, 0.25, d - 2 * t], '#f4f1ec', [sx * (w / 2 - t - 1.0), y - 0.25, 0], { castShadow: false, radius: 0.02 }));
+        g.add(block([0.06, 0.95, d - 2 * t], '#9fd8ff', [sx * (w / 2 - t - 2.0), y, 0], { material: glass('#9fd8ff', 0.35), castShadow: false, inkWidth: 0.01 }));
+      }
+      g.add(block([w - 2 * t - 4.0, 0.08, 0.06], '#d9dee6', [0, y - 0.1, -d / 2 + t + 0.03], { ink: false, castShadow: false }));
+    }
+    // lobby: reception desk + plants (kept sparse: rule 1)
+    g.add(block([2.4, 1.0, 0.8], '#b07a4a', [-3, 0, 2]));
+    for (const sx of [-1, 1]) { g.add(cylinder(0.3, 0.25, 0.5, '#c86b3c', [sx * 4.2, 0, 4.4])); g.add(sphere(0.5, '#3f9a5a', [sx * 4.2, 1.0, 4.4], { detail: 1 })); }
+    outer = d / 2 + 0.01;
+    rooms = [{ min: [-w / 2 + t, -d / 2 + t], max: [w / 2 - t, d / 2 - t], h: Ht }];
+    portals = [{ p: [0, d / 2 - t / 2], y0: 0, y1: door.h, w: door.w, n: [0, 1], door: true }];
+  }
+  g.add(block([w * 0.7, 0.5, d * 0.7], spec.roofColor || '#7d8fa3', [0, Ht + (hollow ? 0.3 : 0), 0]));
   const dark = toon(spec.windowColor || '#33476b'), lit = glow(spec.highlightColor || '#ffd84a', 0.85);
   const bands = [];
   for (let f = 0; f < floors; f++) {
     const y = 0.3 + f * fh + fh * 0.28;
-    const front = block([w * 0.86, fh * 0.44, 0.06], '#33476b', [0, y, d / 2], { ink: false, castShadow: false, radius: 0.01, material: dark });
-    const side = block([0.06, fh * 0.44, d * 0.86], '#33476b', [w / 2, y, 0], { ink: false, castShadow: false, radius: 0.01, material: dark });
+    const front = block([w * 0.86, fh * 0.44, 0.06], '#33476b', [0, y, outer], { ink: false, castShadow: false, radius: 0.01, material: dark });
+    const side = block([0.06, fh * 0.44, d * 0.86], '#33476b', [w / 2 + (hollow ? 0.01 : 0), y, 0], { ink: false, castShadow: false, radius: 0.01, material: dark });
+    if (hollow && f === 0) front.visible = false;            // the entrance is on the ground floor
     g.add(front, side); bands.push([front.userData.mesh, side.userData.mesh]);
   }
-  // highlight frame: an ink-outlined glowing band that wraps the highlighted floors
-  const hl = block([w + 0.12, 1, d + 0.12], '#ffd84a', [0, 0, 0], { material: glass('#ffd84a', 0.25), inkWidth: 0.03, castShadow: false });
-  hl.visible = false; g.add(hl);
+  // highlight frame on the facade (outside only), wrapping the highlighted floors
+  const hl = block([w + 0.12, 1, 0.22], '#ffd84a', [0, 0, 0], { material: glass('#ffd84a', 0.3), inkWidth: 0.03, castShadow: false });
+  hl.position.z = outer; hl.visible = false; g.add(hl);
   return {
-    group: g,
+    group: g, rooms, portals,
     apply(s) {
       const h = s.highlight;
       const [a, b] = h == null ? [0, -1] : Array.isArray(h) ? [Math.round(h[0]), Math.round(h[1] ?? h[0])] : [Math.round(h), Math.round(h)];
@@ -108,7 +137,9 @@ function tower(spec) {
         hl.scale.set(1, (y1 - y0), 1); hl.position.y = y0 + (y1 - y0) / 2;
       } else hl.visible = false;
     },
-    focus: (s) => { const h = s.highlight; const f = h == null ? floors / 2 : Array.isArray(h) ? (h[0] + (h[1] ?? h[0])) / 2 : h; return [0, 0.3 + (f - 0.5) * fh, d / 2]; },
+    focus: (s) => { const h = s.highlight; const f = h == null ? floors / 2 : Array.isArray(h) ? (h[0] + (h[1] ?? h[0])) / 2 : h; return [0, 0.3 + (f - 0.5) * fh, outer]; },
+    lobbyFocus: () => [0, 1.4, 0],
+    entranceFocus: () => [0, 1.4, d / 2],
   };
 }
 

@@ -9,7 +9,7 @@ framing to the next with a speed-limited, eased move. The renderer works out eac
 length and refuses nothing silently: it prints a motion report before rendering.
 `engine/render.mjs` renders it. Two worked examples are in `examples/`:
 - `sample_plan.json` (19 s) goes from the living room into the kitchen through a doorway, with the dad walking on camera.
-- `multizone_plan.json` (27 s) is office → glide out through the window → street tower → the glass elevator on its side, with growing data props and an elevator ride.
+- `multizone_plan.json` (41 s) is office → out through the window → looking up at the tower as its window band climbs → the dad walks in through the entrance → across the lobby → the glass elevator rides up INSIDE the atrium, with growing data props.
 
 ```json
 {
@@ -19,10 +19,10 @@ length and refuses nothing silently: it prints a motion report before rendering.
   "cast": { "<id>": { ...character spec } },
   "captions": [ { "text": "because", "start": 6.20, "end": 6.85 } ],
   "shots": [ { ...beat } ],
-  "motion": { "maxMotion": 40, "minGlide": 1.2 }
+  "motion": { "maxMotion": 55, "minGlide": 0.9 }
 }
 ```
-- `motion` is optional. `maxMotion` is the on-screen motion limit in °/s (sideways travel relative to the look distance, plus rotation and zoom); raise it only if the user wants a livelier camera. `minGlide` is the shortest glide in seconds.
+- `motion` is optional. `maxMotion` is the on-screen motion limit in °/s (sideways travel relative to the look distance, plus rotation and zoom). The default is 55: brisk but smooth. Lower it for a calmer camera, raise it for a livelier one. `minGlide` is the shortest glide in seconds.
 - `motionBlur` is optional and off by default, so every frame stays crisp. Set `true` only if the user asks for motion blur on camera moves.
 - `audio` is relative to plan.json and is muxed in at the end.
 - `captions` comes straight from `align_words.py` (`.captions`).
@@ -40,21 +40,24 @@ length and refuses nothing silently: it prints a motion report before rendering.
 ```
 - `at: [x, z]` places the zone's origin in world metres. `rotY` (degrees) is optional.
 - **Lanes** are along X, 16 m apart: `[0,0]`, `[16,0]`, `[32,0]`… The camera glides sideways between them. Long lateral glides take time (~4–6 s for 16 m), so put locations the story jumps between close together.
-- **Adjacent rooms**: interiors can sit side by side with no gap (e.g. living room `[0,0]`, kitchen `[6.4,0]`). The kitchen's left wall has a doorway (spot `doorway`) for walking through.
+- **Adjacent rooms** share a wall: living room `[0,0]` and kitchen `[6.3,0]` line up the living room's right-wall doorway with the kitchen's left-wall doorway (spot `doorway` on both sides).
 - **Depth corridors** are along −Z, 14 m apart: `[0,0]`, `[0,-14]`… An interior's back wall (z = −3) has real window openings, so the zone behind it is visible through the window and the camera can dolly through.
   - The street zone is ~40 m wide. Keep other zones in its depth row at least 30 m away in X.
 - Without `world`, every distinct shot `set` becomes a zone of that type, laid out on lanes 16 m apart.
 
 ### Zone types (`engine/src/zones.js`)
-Interiors span x −3..3 and z −3..3. They are open on +z and +x (a dollhouse cut).
+Interiors are **real closed rooms**: four thick walls, a ceiling, and real openings. They span x −3..3 and z −3..4, with the back wall at z = −3.
+- **The camera stays inside.** When a beat films someone in a room, the camera is kept inside that room and below its ceiling, so you never see a wall end or a cut-open house. The beat's own zone decides which room, even while the subject walks out through a doorway. Opt out per beat with `camera.inside: false`.
+- **Automatic routing.** When a glide goes from one room to another, or in or out of a building, it passes through the real opening (doorway, window, entrance) by itself. Give `glide.via` only to override.
+- `node engine/render.mjs plan.json x.mp4 --check --arch` prints every room and opening in world coordinates.
 
 | type | spots (`[x, z]` or `[x, z, y]`) | notes |
 |---|---|---|
-| `living_room` | couch, couch_left, couch_right, center, front, window, lamp, plant, door | back window x 1.4 |
-| `kitchen` | counter, counter_top, fridge, door, center, phone, window | back window x −1.4 |
-| `office` | desk (sit here: behind the desk, facing camera), desk_side, desk_top, desk_left, window, cabinet, cooler, center, front, door | big back window x 0.3, 3.6 m wide |
-| `street` | curb, sidewalk, sidewalk_front, road, crosswalk, lane_left, lane_right, tower | road along x, towers from z −6 |
-| `glass_elevator` | plaza, lift, lift_door, left, right | makes prop `<zoneId>.lift` (option `floors`) |
+| `living_room` | couch, couch_left, couch_right, center, front, window, lamp, plant, doorway | back window x 1.4, doorway in the right wall at z −0.2 |
+| `kitchen` | counter, counter_top, fridge, door, center, phone (back wall), doorway, window | back window x −1.4, doorway in the left wall at z −0.2 |
+| `office` | desk (sit here: behind the desk, facing camera), desk_side, desk_top, desk_left, window, cabinet, cooler, center, front | big back window x 0.3, 3.6 m wide; the camera can fly out through it |
+| `street` | curb, sidewalk, sidewalk_front, road, crosswalk, lane_left, lane_right, tower | road along x, building line at z −6. Background towers sit at x ±10 and ±16 (option `backdrop: [[x, floors, width], …]`), leaving x −7..7 free for a story building such as a `glass_elevator` zone. |
+| `glass_elevator` | plaza, entrance, lobby, desk, lift, lift_door, left, right | a real office tower with an entrance, a lobby and an open atrium; the glass lift rides up **inside** it. Makes props `<zone>.tower` (hollow, keyable `highlight`) and `<zone>.lift`. Options: `floors`, `color`, `plaza: false` (when it stands on a street zone's sidewalk). Its front is at local z 0. |
 | `house_front` | door, path, lawn_left, lawn_right, sign, street | facade at z −1.5 |
 
 Add a zone by writing a builder that returns `{ group, spots, seatY, lights }`. Keep it low-poly (rule 1).
@@ -76,7 +79,7 @@ Add a zone by writing a builder that returns `{ group, spots, seatY, lights }`. 
 |---|---|---|
 | `pile` | `kind` checks · cash · coins · gold · papers · boxes, `count`, `max`, `perColumn` | stacked physical items. Columns appear past `perColumn`. |
 | `number` | `value` + `prefix`/`suffix`/`decimals`/`commas`, or `text`; `size`, `color` | extruded 3D text that counts up |
-| `tower` | `floors`, `width`, `depth`, `color`, `floorHeight`, `highlight` (n or [from,to]), `frame` | skyscraper with a window band per floor. The highlighted floors glow with an outlined frame. |
+| `tower` | `floors`, `width`, `depth`, `color`, `floorHeight`, `highlight` (n or [from,to]), `frame`, `hollow` | skyscraper with a window band per floor. The highlighted floors glow with an outlined frame. `hollow: true` makes a real building (use `floorHeight: 3`): entrance, lobby, atrium with a balcony per floor. Camera parts: `<id>.lobby`, `<id>.entrance`. |
 | `elevator` | `floors`, `floorHeight`, `floor` (float, keyable), `lit` (n or list) | glass shaft + cab + panel + floor display. Actors `ride` it. |
 | `button_panel` | `floors`, `cols`, `lit` | standalone panel of numbered buttons for inserts |
 | `coin_board` | `rows`, `cols`, `filled`, `title` | board of coin slots that fill up |
@@ -101,7 +104,7 @@ Add a zone by writing a builder that returns `{ group, spots, seatY, lights }`. 
 ## Beat (`shots[]`)
 ```json
 { "start": 6.0, "end": 9.6, "set": "living_room", "mood": "day",
-  "actors": [ { "cast": "dad", "at": "couch_right", "to": "kitchen:doorway", "expr": "worried" } ],
+  "actors": [ { "cast": "dad", "at": "couch_right", "to": "doorway", "expr": "worried" } ],
   "camera": { "subject": "dad", "size": "wide", "az": -15 },
   "glide": { "via": [ [0.3, -2.6, 2.2] ], "zone": "office", "seconds": 8, "lookAhead": 0.85 } }
 ```
@@ -109,7 +112,7 @@ Add a zone by writing a builder that returns `{ group, spots, seatY, lights }`. 
 - `mood` is `day`, `night` or `evening`. Light blends smoothly during the glide into a beat with a different mood.
 - `start` should be a caption start. Beats must be long enough for the glides: see the motion report.
 - **`glide`** describes the move *into* this beat, and is optional:
-  - `via`: waypoints `[x, z, height]`, e.g. the centre of a window or doorway, so the path goes through openings and around furniture.
+  - `via`: waypoints `[x, z, height]`. Usually unnecessary, because routing through doorways, windows and entrances is automatic. Use it to steer around furniture or to shape a crane move.
   - `zone`: the zone the waypoints are in. It defaults to the **previous** beat's zone, the one the camera leaves from.
   - `seconds`: force a length. The default is computed from the speed limit.
   - `lookAhead` (0–1): how much the camera looks along its path mid-glide. The default is 0.85 with waypoints and 0.35 without.
@@ -156,4 +159,4 @@ Add a zone by writing a builder that returns `{ group, spots, seatY, lights }`. 
 - Always check a travel shot with stills every 0.1 s.
 
 ### Camera, explicit
-`{ "pos": [x, z, height], "target": [x, z, height], "fov": 50 }` uses zone-local coordinates.
+`{ "pos": [x, z, height], "target": [x, z, height], "fov": 50 }` uses zone-local coordinates. It suits fixed set-ups, like looking up at a tower from across the street.

@@ -88,6 +88,39 @@ export class World {
     }
     this.mood = mood;
   }
+  // ---- architecture: rooms (interior boxes) and portals (openings), in world coordinates
+  _xfRooms(list, m, owner) {
+    return (list || []).map((r) => {
+      const a = new THREE.Vector3(r.min[0], 0, r.min[1]).applyMatrix4(m), b = new THREE.Vector3(r.max[0], 0, r.max[1]).applyMatrix4(m);
+      const y0 = new THREE.Vector3().setFromMatrixPosition(m).y;
+      return { owner, min: [Math.min(a.x, b.x), Math.min(a.z, b.z)], max: [Math.max(a.x, b.x), Math.max(a.z, b.z)], y0, y1: y0 + r.h };
+    });
+  }
+  _xfPortals(list, m, owner) {
+    const rot = new THREE.Matrix4().extractRotation(m);
+    return (list || []).map((p) => {
+      const c = new THREE.Vector3(p.p[0], 0, p.p[1]).applyMatrix4(m);
+      return { owner, c, y0: c.y + p.y0, y1: c.y + p.y1, w: p.w, door: p.door, n: new THREE.Vector3(p.n[0], 0, p.n[1]).applyMatrix4(rot).normalize() };
+    });
+  }
+  architecture() {
+    const rooms = [], portals = [];
+    for (const [key, b] of this.built) {
+      if (!key.endsWith(':' + this.mood)) continue;
+      const id = key.split(':')[0], m = this.zoneMatrix(id);
+      rooms.push(...this._xfRooms(b.rooms, m, id)); portals.push(...this._xfPortals(b.portals, m, id));
+    }
+    for (const [id, p] of this.props) {
+      if (!p.inst.rooms && !p.inst.portals) continue;
+      p.inst.group.updateMatrixWorld(true);
+      rooms.push(...this._xfRooms(p.inst.rooms, p.inst.group.matrixWorld, id));
+      portals.push(...this._xfPortals(p.inst.portals, p.inst.group.matrixWorld, id));
+    }
+    return { rooms, portals };
+  }
+  roomAt(v, arch = this.architecture()) {
+    return arch.rooms.find((r) => v.x > r.min[0] && v.x < r.max[0] && v.z > r.min[1] && v.z < r.max[1] && v.y > r.y0 - 0.2 && v.y < r.y1) || null;
+  }
   zoneData(id) { this.useMood(this.mood || 'day'); return this.built.get(id + ':' + this.mood); }
   lights() { return [...this.built.entries()].filter(([k]) => k.endsWith(':' + this.mood)).flatMap(([, b]) => b.lightsWorld); }
 

@@ -50,11 +50,12 @@ const info = await page.evaluate((p) => window.init(p), plan);
 
 // ---- continuity + motion check (camera only, no drawing): one continuous take, nothing too fast
 {
-  const lim = { motion: plan.motion?.maxMotion ?? 40, zoom: plan.motion?.maxZoom ?? 25 };
+  const lim = { motion: plan.motion?.maxMotion ?? 55, zoom: plan.motion?.maxZoom ?? 25 };
   const warn = [];
   for (const s of plan.shots) if (s.transition && s.transition !== 'none') warn.push(`shot @${s.start}s: "transition: ${s.transition}" ignored (continuous take: no cuts/fades/blurs)`);
   for (const j of info.jumps || []) warn.push(`${j} (a pop if the camera sees it): walk them there with "to", or move them only while the camera is away`);
   for (const g of info.glides || []) if (g && g.capped) warn.push(`glide into shot #${g.into} @${g.start}s squeezed to ${g.seconds}s (needs ${g.wanted}s): give those two beats ${(g.wanted - g.seconds).toFixed(1)}s more, or pick framings closer together`);
+  if (flag('arch', false)) console.log(JSON.stringify(await page.evaluate(() => window.archInfo())));
   const cams = await page.evaluate((N) => { const o = []; for (let n = 0; n < N; n++) o.push(window.cameraAt(n)); return o; }, total);
   // on-screen motion in deg/s: sideways travel relative to the look distance + view rotation + zoom
   const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], len = (a) => Math.hypot(...a);
@@ -71,6 +72,8 @@ const info = await page.evaluate((p) => window.init(p), plan);
     if (flag('motion-log', false) && n % 3 === 0) console.log(`  t=${(n / fps).toFixed(2)}  ${m.toFixed(0)}°/s  cam=[${b.p.map((x) => x.toFixed(1))}]  look=[${b.t.map((x) => x.toFixed(1))}]`);
     if (m > lim.motion * 1.1 || z > lim.zoom) bad.push(n);
   }
+  const outs = cams.map((c, n) => (c.out ? n : -1)).filter((n) => n >= 0);
+  if (outs.length) warn.push(`camera outside the room it films at ${(outs[0] / fps).toFixed(2)}–${(outs[outs.length - 1] / fps).toFixed(2)}s (walls would look cut open): use a tighter size or a different az`);
   const spans = []; for (const n of bad) { const l = spans[spans.length - 1]; if (l && n - l[1] <= 2) l[1] = n; else spans.push([n, n]); }
   for (const [a, b] of spans) warn.push(`too fast ${(a / fps).toFixed(2)}–${(b / fps).toFixed(2)}s (on-screen motion over ${lim.motion}°/s): slow the action there (longer beat, longer prop keys) or frame it from further away`);
   console.log(`motion: peak on-screen ${maxM.toFixed(0)}°/s (limit ${lim.motion}), zoom ${maxZ.toFixed(0)}°/s · ${(info.glides || []).filter(Boolean).length} glides, 0 cuts`);

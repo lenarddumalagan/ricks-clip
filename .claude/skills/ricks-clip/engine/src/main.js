@@ -44,7 +44,7 @@ function glideEase(u) {
 // Speed limit = how fast the PICTURE moves (deg/s of on-screen motion: sideways travel
 // relative to what we look at + view rotation + zoom), not metres per second. A 5 m/s
 // move past a far tower looks slow; 2 m/s past a desk 1 m away looks fast.
-let MOTION = { minGlide: 1.2, maxMotion: 40 };
+let MOTION = { minGlide: 0.9, maxMotion: 55 };
 
 // rad of on-screen motion between two camera states
 function apparent(p0, t0, f0, p1, t1, f1) {
@@ -68,7 +68,7 @@ function glideNeed(A, B, viaPts, lookAhead) {
 window.init = async (p) => {
   plan = p; fps = plan.render.fps;
   const m = plan.motion || {};
-  MOTION = { minGlide: m.minGlide ?? 1.2, maxMotion: m.maxMotion ?? 40 };
+  MOTION = { minGlide: m.minGlide ?? 0.9, maxMotion: m.maxMotion ?? 55 };
   const { width, height } = plan.render;
   renderer = new THREE.WebGLRenderer({ canvas: $('c'), antialias: true, preserveDrawingBuffer: true });
   renderer.setPixelRatio(1); renderer.setSize(width, height, false);
@@ -88,8 +88,9 @@ window.init = async (p) => {
   const jumps = [];
   for (let i = 1; i < plan.shots.length; i++) {
     const t0 = plan.shots[i].start;
+    world.update(t0);
     const prevA = actorsAt(i - 1, t0 - 1e-3), nowA = actorsAt(i, t0 + 1e-3);
-    for (const a of nowA) { const p = prevA.find((x) => x.id === a.id); if (p && !a.st.jump && p.pos.distanceTo(a.pos) > 0.05) jumps.push(`${a.id} jumps ${p.pos.distanceTo(a.pos).toFixed(1)} m at ${t0}s`); }
+    for (const a of nowA) { const p = prevA.find((x) => x.id === a.id); if (p && !a.st.jump && p.pos.distanceTo(a.pos) > 0.15) jumps.push(`${a.id} jumps ${p.pos.distanceTo(a.pos).toFixed(1)} m at ${t0}s`); }
   }
   return { jumps, glides: glides.map((g, i) => g && { into: i, start: +g.ws.toFixed(2), seconds: +g.T.toFixed(2), wanted: +g.want.toFixed(2), capped: g.capped }) };
 };
@@ -216,7 +217,21 @@ function solve(c, shot, actors, k) {
   const lift = (c.size === 'wide' || c.size === 'establish') ? 0.35 : 0;
   const zr = ((world.zoneSpecs.get(shot.set)?.rotY || 0) * Math.PI) / 180;
   const a = (az * Math.PI) / 180 + zr, horiz = d * Math.cos(el);
-  const pos = V([f.x + Math.sin(a) * horiz, Math.max(0.12, f.y + lift + d * Math.sin(el) + rise), f.z + Math.cos(a) * horiz + (c.angle === 'top' ? 0.001 : 0)]);
+  const pos = V([f.x + Math.sin(a) * horiz, Math.max(0.35, f.y + lift + d * Math.sin(el) + rise), f.z + Math.cos(a) * horiz + (c.angle === 'top' ? 0.001 : 0)]);
+  // Filming someone inside a room? The camera stays inside that room (never outside a wall,
+  // never above the ceiling), so walls never look cut open.
+  // the beat's own location wins (stable while the subject steps through its doorway)
+  // the beat's own location decides (fixed for the whole beat, even while the subject walks
+  // out through a doorway); outdoor beats use whatever room the subject stands in
+  const ar = arch(), own = ar.rooms.filter((r) => r.owner === shot.set || r.owner.startsWith(shot.set + '.'));
+  const boxDist = (r) => Math.hypot(Math.max(r.min[0] - f.x, 0, f.x - r.max[0]), Math.max(r.min[1] - f.z, 0, f.z - r.max[1]));
+  const R = own.length ? own.reduce((a, b) => (boxDist(b) < boxDist(a) ? b : a)) : world.roomAt(f, ar);
+  if (R && c.inside !== false) {
+    const mg = 0.3;
+    pos.x = Math.min(R.max[0] - mg, Math.max(R.min[0] + mg, pos.x));
+    pos.z = Math.min(R.max[1] - mg, Math.max(R.min[1] + mg, pos.z));
+    pos.y = Math.min(R.y1 - 0.35, Math.max(R.y0 + 0.3, pos.y));
+  }
   return { pos, tgt: f, fov, roll: c.roll || 0, fish: c.lens === 'fisheye' ? 1 : 0 };
 }
 const blendCam = (A, B, e, pos, tgt) => ({ pos: pos || A.pos.clone().lerp(B.pos, e), tgt: tgt || A.tgt.clone().lerp(B.tgt, e), fov: lerp(A.fov, B.fov, e), roll: lerp(A.roll, B.roll, e), fish: lerp(A.fish, B.fish, e) });
@@ -259,6 +274,30 @@ function beatCamera(i, t) {
   const B = solve({ ...c, ...c.to, move: 'static' }, { ...shot, set: c.to.zone || shot.set }, actors, 1);
   return glideAt(A, B, vias(c.via, c.viaZone || shot.set, A, B), glideEase(k), c.lookAhead);
 }
+const archCache = {};
+function arch() { const k = world.mood || 'day'; return archCache[k] || (archCache[k] = world.architecture()); }
+
+// Automatic routing: when a glide goes from one room to another (or in/out of a building),
+// pass through the real openings (doorway, window, entrance) instead of through walls.
+function autoRoute(A, B) {
+  const ar = arch(), ra = world.roomAt(A.pos, ar), rb = world.roomAt(B.pos, ar);
+  if (ra === rb) return [];
+  const inRoom = (R) => (p) => R && p.owner === R.owner && p.c.x > R.min[0] - 0.4 && p.c.x < R.max[0] + 0.4 && p.c.z > R.min[1] - 0.4 && p.c.z < R.max[1] + 0.4;
+  const exits = ra ? ar.portals.filter(inRoom(ra)) : [null], entries = rb ? ar.portals.filter(inRoom(rb)) : [null];
+  const ymid = (A.pos.y + B.pos.y) / 2;
+  const pass = (p, side) => { const y = Math.min(p.y1 - 0.35, Math.max(p.y0 + 0.55, ymid)); return p.c.clone().setY(y).add(p.n.clone().multiplyScalar(side * 0.9)); };
+  let best = null;
+  for (const ex of exits) for (const en of entries) {
+    if (!ex && !en) continue;
+    let pts;
+    if (ex && en && ex.c.distanceTo(en.c) < 0.8) pts = [pass(ex, -1), pass(en, -1)];          // shared doorway
+    else pts = [...(ex ? [pass(ex, -1), pass(ex, 1)] : []), ...(en ? [pass(en, 1), pass(en, -1)] : [])];
+    let L = 0, prev = A.pos; for (const q of [...pts, B.pos]) { L += prev.distanceTo(q); prev = q; }
+    if (!best || L < best.L) best = { L, pts };
+  }
+  return best ? best.pts : [];
+}
+
 // waypoints are [x, z, height] in `zone` (glides: default = the zone the camera LEAVES)
 function vias(list, zone, A, B) {
   return (list || []).map((v) => { const p = world.resolve(v, zone); p.y = v[2] ?? lerp(A.pos.y, B.pos.y, 0.5); return p; });
@@ -277,7 +316,10 @@ function planGlides() {
     world.update(s.start); setLight(s.mood || 'day');
     const A = beatCamera(i - 1, s.start), B = beatCamera(i, s.start);
     const gz = (s.glide || {}).zone || p.set;
-    const want = Math.max(MOTION.minGlide, glideNeed(A, B, vias((s.glide || {}).via, gz, A, B), (s.glide || {}).lookAhead));
+    const route = (s.glide || {}).via ? null : autoRoute(A, B);
+    const viaPts = route || vias((s.glide || {}).via, gz, A, B);
+    const la = (s.glide || {}).lookAhead ?? (route ? 0 : undefined);   // auto routes: plain smooth turn
+    const want = Math.max(MOTION.minGlide, 1.12 * glideNeed(A, B, viaPts, la));   // +12%: subjects keep moving during the glide
     const T0 = (s.glide || {}).seconds ?? want;
     const avail = 0.95 * ((p.end - p.start) + (s.end - s.start)) - 0.2;  // leave a little hold on each side
     const T = Math.min(T0, avail);
@@ -285,7 +327,7 @@ function planGlides() {
     const before = Math.min(T * 0.5, (p.end - p.start) * 0.95);
     let ws = s.start - before; if (ws + T > s.end) ws = s.end - T;
     ws = Math.max(ws, p.start);
-    out.push({ ws, we: ws + T, T, want, capped: T < Math.min(T0, want) - 0.05, via: (s.glide || {}).via, zone: gz, lookAhead: (s.glide || {}).lookAhead });
+    out.push({ ws, we: ws + T, T, want, capped: T < Math.min(T0, want) - 0.05, via: (s.glide || {}).via, auto: !!route, zone: gz, lookAhead: la });
   }
   // neighbouring glides must not overlap: trim the later one's start
   // neighbouring glides must not overlap: slide the later one forward (keeping its length)
@@ -309,8 +351,8 @@ function cameraNow(t) {
     if (t >= g.ws && t < g.we) {
       const e = glideEase((t - g.ws) / g.T);
       const A = beatCamera(j - 1, t), B = beatCamera(j, t), s = plan.shots[j];
-      const cam = glideAt(A, B, vias(g.via, g.zone, A, B), e, g.lookAhead);
-      return { cam, i: t < s.start ? j - 1 : j, moodA: plan.shots[j - 1].mood || 'day', moodB: s.mood || 'day', w: e };
+      const cam = glideAt(A, B, g.auto ? autoRoute(A, B) : vias(g.via, g.zone, A, B), e, g.lookAhead);
+      return { glide: true, cam, i: t < s.start ? j - 1 : j, moodA: plan.shots[j - 1].mood || 'day', moodB: s.mood || 'day', w: e };
     }
   }
   const m = plan.shots[i].mood || 'day';
@@ -338,11 +380,14 @@ function applyCam(cam) {
 }
 
 // camera only (no drawing): used by the motion check before rendering
+window.archInfo = () => { const a = arch(); return { rooms: a.rooms, portals: a.portals.map((p) => ({ owner: p.owner, c: p.c.toArray().map((x) => +x.toFixed(2)), n: p.n.toArray().map((x) => +x.toFixed(2)), y: [p.y0, p.y1] })) }; };
 window.cameraAt = (n) => {
   const t = n / fps;
   world.update(t);
-  const { cam } = cameraNow(t);
-  return { p: cam.pos.toArray(), t: cam.tgt.toArray(), f: cam.fov };
+  const { cam, glide } = cameraNow(t);
+  const ar = arch(), rt = world.roomAt(cam.tgt, ar);
+  const out = !glide && rt && !world.roomAt(cam.pos, ar);
+  return { p: cam.pos.toArray(), t: cam.tgt.toArray(), f: cam.fov, out };
 };
 
 let prev = null;
