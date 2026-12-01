@@ -2,7 +2,8 @@
 // Render a plan.json to MP4.
 //   node render.mjs plan.json out.mp4 [--scale 0.5] [--from 0] [--to N] [--frames-only] [--stills 0.5]
 // --scale 0.5 renders 540x960 for fast previews; --stills S writes one JPG every S seconds
-// instead of a video (for contact-sheet checks).
+// instead of a video (for contact-sheet checks). Every run first checks camera motion;
+// --check stops after the check, --strict refuses to render if it warns.
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -15,7 +16,7 @@ const HERE = path.dirname(fileURLToPath(import.meta.url));
 const args = process.argv.slice(2);
 const flag = (n, d) => { const i = args.indexOf('--' + n); return i < 0 ? d : (args[i + 1] && !args[i + 1].startsWith('--') ? args[i + 1] : true); };
 const [planPath, outPath] = args;
-if (!planPath || !outPath) { console.error('usage: node render.mjs plan.json out.mp4 [--scale 0.5] [--stills 0.5]'); process.exit(1); }
+if (!planPath || !outPath) { console.error('usage: node render.mjs plan.json out.mp4 [--scale 0.5] [--stills 0.5] [--check] [--strict]'); process.exit(1); }
 
 const plan = JSON.parse(fs.readFileSync(planPath, 'utf8'));
 const planDir = path.dirname(path.resolve(planPath));
@@ -45,7 +46,37 @@ page.on('pageerror', (e) => { console.error('PAGE ERROR', e.message); process.ex
 page.on('console', (m) => { if (m.type() === 'error') console.error('console:', m.text()); });
 await page.goto(`http://127.0.0.1:${port}/page.html`);
 await page.waitForFunction(() => window.__ready && window.init);
-await page.evaluate((p) => window.init(p), plan);
+const info = await page.evaluate((p) => window.init(p), plan);
+
+// ---- continuity + motion check (camera only, no drawing): one continuous take, nothing too fast
+{
+  const lim = { motion: plan.motion?.maxMotion ?? 40, zoom: plan.motion?.maxZoom ?? 25 };
+  const warn = [];
+  for (const s of plan.shots) if (s.transition && s.transition !== 'none') warn.push(`shot @${s.start}s: "transition: ${s.transition}" ignored (continuous take: no cuts/fades/blurs)`);
+  for (const g of info.glides || []) if (g && g.capped) warn.push(`glide into shot #${g.into} @${g.start}s squeezed to ${g.seconds}s (needs ${g.wanted}s): give those two beats ${(g.wanted - g.seconds).toFixed(1)}s more, or pick framings closer together`);
+  const cams = await page.evaluate((N) => { const o = []; for (let n = 0; n < N; n++) o.push(window.cameraAt(n)); return o; }, total);
+  // on-screen motion in deg/s: sideways travel relative to the look distance + view rotation + zoom
+  const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]], dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2], len = (a) => Math.hypot(...a);
+  let maxM = 0, maxZ = 0; const bad = [];
+  for (let n = 1; n < cams.length; n++) {
+    const a = cams[n - 1], b = cams[n];
+    const db = sub(b.t, b.p), dist = Math.max(0.5, len(db)), ub = db.map((x) => x / (len(db) || 1));
+    const da = sub(a.t, a.p), ua = da.map((x) => x / (len(da) || 1));
+    const dp = sub(b.p, a.p), along = dot(dp, ub), perp = len(dp.map((x, i) => x - ub[i] * along));
+    const rot = Math.acos(Math.max(-1, Math.min(1, dot(ua, ub))));
+    const m = (perp / dist + rot + Math.abs(b.f - a.f) * Math.PI / 180 * 0.6) * 180 / Math.PI * fps;
+    const z = Math.abs(b.f - a.f) * fps;
+    maxM = Math.max(maxM, m); maxZ = Math.max(maxZ, z);
+    if (flag('motion-log', false) && n % 3 === 0) console.log(`  t=${(n / fps).toFixed(2)}  ${m.toFixed(0)}°/s  cam=[${b.p.map((x) => x.toFixed(1))}]  look=[${b.t.map((x) => x.toFixed(1))}]`);
+    if (m > lim.motion * 1.1 || z > lim.zoom) bad.push(n);
+  }
+  const spans = []; for (const n of bad) { const l = spans[spans.length - 1]; if (l && n - l[1] <= 2) l[1] = n; else spans.push([n, n]); }
+  for (const [a, b] of spans) warn.push(`too fast ${(a / fps).toFixed(2)}–${(b / fps).toFixed(2)}s (on-screen motion over ${lim.motion}°/s): slow the action there (longer beat, longer prop keys) or frame it from further away`);
+  console.log(`motion: peak on-screen ${maxM.toFixed(0)}°/s (limit ${lim.motion}), zoom ${maxZ.toFixed(0)}°/s · ${(info.glides || []).filter(Boolean).length} glides, 0 cuts`);
+  for (const w of warn) console.log('  WARN ' + w);
+  if (flag('check', false)) { await browser.close(); server.close(); process.exit(warn.length ? 3 : 0); }
+  if (warn.length && flag('strict', false)) { console.error('strict: fix the warnings above'); await browser.close(); server.close(); process.exit(3); }
+}
 
 const work = path.resolve(flag('work', outPath + '.frames'));
 fs.rmSync(work, { recursive: true, force: true });

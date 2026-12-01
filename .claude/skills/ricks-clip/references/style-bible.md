@@ -7,21 +7,26 @@ Match these numbers. When a new video drifts from them, it stops looking like th
 - 9:16 vertical, 1080×1920 delivery, 30 fps, 55–60 s.
 - Narrated story, ~160 words (~2.8 words/s). Narration runs wall to wall, so there is no silent intro.
 
-## Pacing (the biggest part of the look)
-| Metric | Reference |
-|---|---|
-| Shots | 44 |
-| Median shot | 0.87 s |
-| Mean shot | 1.33 s |
-| Shortest / longest | 0.40 s / 4.4 s |
-| Cuts per 10 s | 7.5 |
+## Pacing: ONE CONTINUOUS TAKE (user rule, replaces the reference's cutting)
+The reference cuts every ~0.9 s (44 shots, median 0.87 s, 7.5 cuts per 10 s). **The user's rule
+overrides that: no cuts, no fades, no blur or whip transitions, ever.** The whole video is one
+unbroken camera move through the connected world. Keep the reference's *energy* by other means:
+- **Beats instead of shots.** Each `shot` is now a framing the camera holds and drifts on, and between beats it glides.
+  - A beat lasts ~2.5–5 s and starts on a caption.
+  - A video of ~58 s has about 12–20 beats.
+  - Small framing changes (same subject, a new size or angle) fit in 2–3 s.
+  - Crossing a room or flying through a window needs 6–10 s. The motion check gives the exact figure.
+- **Calm camera.** On-screen motion peaks at ~40°/s (`plan.motion.maxMotion`).
+  - Glides ease in, cruise, and ease out (peak speed only 1.4× average).
+  - The camera turns to look where it is going while flying through openings, and never spins.
+- **Life comes from the scene, not the edit.** The rhythm the cuts gave is carried by:
+  - caption pops (still one per word or phrase)
+  - characters reacting and walking (walk ≤ ~1.2 m/s, framed medium or wider)
+  - data props changing on the word that names them
+  - slow in-beat moves: push, pan, orbit, rise
+- **Continuity is physical.** Characters stay where they were last placed. To move them on camera, use `to` (a walk). Only place a character somewhere new while the camera is away from both spots.
 
-- Cut on caption boundaries. A new shot starts exactly when a caption word or phrase starts.
-- Most shots cover 1–2 captions. Hold longer (2–4 s) only for a reveal or a punchline.
-- Every shot moves, usually with a slow push-in. A shot never sits completely still.
-- Transitions are hard cuts, or 4–6 frame whip or zoom blurs on scene changes. There are no dissolves.
-
-## Shot mix (approximate share of the 44 shots)
+## Framing mix (measured as share of the reference's 44 shots; use it for the beats)
 - ~30% close-ups and extreme close-ups of faces. The reaction is the joke.
 - ~25% mediums (one character, knees up).
 - ~25% wides that show the whole room with the character small. Cameras sit higher and use wider lenses than you'd think, with the ceiling often visible.
@@ -78,9 +83,9 @@ Match these numbers. When a new video drifts from them, it stops looking like th
 3. **Connected multi-zone staging.** Separate locations sit in one continuous 3D coordinate space, all present at once.
    - Example locations: office interior, skyscraper street, glass elevator shaft.
    - Layout: zones sit along shared Z-depth corridors (one behind another, joined by real window openings) and X-axis lanes (side by side, 16 m apart).
-   - This lets the camera dolly through a window into the next location (`camera.to` + `via`), or whip-pan laterally between lanes (`transition: "whip"`), instead of hard-cutting.
-   - Plan the world map first, then the shots. Every time the story changes location, ask whether the camera can travel there rather than cut.
-   - Hard cuts still carry the fast reference rhythm *within* a location.
+   - This lets the camera glide through a window into the next location, or along a lane to the next one. Every location change is a camera move; there are no cuts at all.
+   - Plan the world map first, then the beats. Put the locations a story moves between close together (an elevator on the side of the tower, the kitchen through a doorway next to the living room), so the glides between them stay short and calm.
+4. **One continuous take.** No cuts, fades or blur/whip transitions. Smooth, unhurried camera moves only. See Pacing above.
 
 ## Story shape (the reference)
 1. **Hook (0–3 s).** The whole premise in one sentence ("A man moved into a house where every single night, one couch moved an inch to the left.").

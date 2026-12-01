@@ -1,34 +1,39 @@
 ---
 name: ricks-clip
-description: Make vertical animated story shorts that look and cut exactly like the user's reference video. The look is flat white-ball-head stick-figure characters inside cosy 3D-rendered pastel rooms, with a fast cut every ~0.9 s, one-word pop-up captions, a narrated mystery and a twist ending. Production rules: low-poly sets, numbers and charts built as physical 3D props, and every location in one connected 3D world that the camera dollies or whip-pans through. It goes from a story idea or script plus the user's own narration audio to a finished 1080×1920 MP4, using Three.js rendered through Playwright and ffmpeg. Use this whenever the user wants a new short, episode, clip or TikTok/Reel/YouTube Short "like my video", "in my style", "like ricks-clip", or wants to turn a story idea, script or voiceover into this kind of animation. Also use it to re-cut, re-time, re-caption or fix one of these shorts.
+description: Make vertical animated story shorts in the look of the user's reference video: flat white-ball-head stick-figure characters inside cosy 3D-rendered pastel rooms, one-word pop-up captions, a narrated mystery and a twist ending, filmed as ONE continuous take. Production rules: low-poly sets, numbers and charts built as physical 3D props, every location in one connected 3D world, and a smooth, speed-limited camera that glides between framings with no cuts, fades or blur transitions. It goes from a story idea or script plus the user's own narration audio to a finished 1080×1920 MP4, using Three.js rendered through Playwright and ffmpeg. Use this whenever the user wants a new short, episode, clip or TikTok/Reel/YouTube Short "like my video", "in my style", "like ricks-clip", or wants to turn a story idea, script or voiceover into this kind of animation. Also use it to re-time, re-caption, re-stage or fix one of these shorts.
 ---
 
 # ricks-clip
 
-Turns a story plus the user's narration into a short that matches the reference video's look,
-pacing and captions. The numbers that define the look are in `references/style-bible.md`.
+Turns a story plus the user's narration into a short that matches the reference video's look
+and captions, filmed as one continuous take. The numbers that define the look are in `references/style-bible.md`.
 Read that file first; you'll match the reference only if you hit those numbers.
 
-Three production rules apply to every video. They are explained in the style bible:
+Four production rules apply to every video. They are explained in the style bible:
 1. **Simplified low-poly geometry.** Sets are clean, chunky and geometric with flat toon colours and no clutter, so the flat 2D characters are always the focal point.
 2. **Diegetic 3D data.** Every number, chart or story beat is a physical prop in the scene: a check pile, a 3D price, a lit window band, a button panel. It is never a 2D overlay. Captions are the only overlay.
-3. **Connected multi-zone staging.** All locations share one 3D world on X lanes and Z corridors. The camera dollies through windows or whip-pans between them instead of hard-cutting between locations.
+3. **Connected multi-zone staging.** All locations share one 3D world on X lanes and Z corridors, with real windows and doorways between them.
+4. **One continuous take.** There are no cuts, no fades and no blur or whip transitions. The camera glides smoothly and unhurriedly from one framing to the next, through those openings.
+   - On-screen motion peaks at ~40°/s.
+   - Moves ease in and out.
+   - Mid-flight the camera looks where it is going.
+   - Characters persist and walk on camera.
 
 ## Files
 | Path | What |
 |---|---|
-| `references/style-bible.md` | Measured pacing, shot mix, caption spec, cast, sets, palette, story shape |
-| `references/plan-format.md` | The `plan.json` the renderer reads: cast, captions, shots, camera presets |
+| `references/style-bible.md` | Continuous-take pacing, framing mix, caption spec, cast, sets, palette, production rules, story shape |
+| `references/plan-format.md` | The `plan.json` the renderer reads: world, props, cast, captions, beats, glides, camera presets |
 | `scripts/setup.sh` | One-time install (three.js, font) and checks for ffmpeg and Playwright |
 | `scripts/align_words.py` | Narration audio + script → word timings + caption chunks |
-| `scripts/analyze_reference.py` | Any video → storyboard sheet + shot-length stats (to compare a render to the reference) |
-| `engine/render.mjs` | `plan.json` → MP4 (or a stills contact sheet) |
+| `scripts/analyze_reference.py` | Any video → storyboard sheet + shot-length stats (on our renders: a pop/cut detector) |
+| `engine/render.mjs` | `plan.json` → MP4 (or a stills sheet). It always runs a motion and continuity check first. |
 | `engine/src/zones.js` | Locations: living room, kitchen, office, street, glass elevator, house front. Add new zones here. |
 | `engine/src/props.js` | Diegetic data props (piles, 3D numbers, towers with window bands, elevator, button panel, coin board, bar chart, signs, cars) |
 | `engine/src/world.js` | Puts every zone and prop into one continuous coordinate space and animates prop `keys` |
 | `engine/src/character.js` | 2D character painter. Add outfits, hats and expressions here. |
-| `examples/sample_plan.json` | 6 s, house rooms, auto layout |
-| `examples/multizone_plan.json` | 9.6 s: office → dolly through the window → street tower → whip-pan → glass elevator ride, with growing data props |
+| `examples/sample_plan.json` | 19 s: living room → doorway → kitchen, with the dad walking on camera |
+| `examples/multizone_plan.json` | 27 s: office → glide out the window → street tower → the glass elevator on its side, with growing data props |
 
 Run all commands from this skill's directory. Run `bash scripts/setup.sh` once per machine.
 
@@ -50,34 +55,37 @@ python3 scripts/align_words.py narration.wav script.txt words.json
 ```
 - This estimates word times offline from the pauses in the audio.
 - If the user has a transcript with word timestamps (from any transcription tool), pass it with `--words their.json` for exact timing.
-- No audio yet? Use `--no-audio script.txt words.json` to plan with draft timing, then rerun once the narration exists. Captions and cuts all key off this file, so they re-time automatically.
+- No audio yet? Use `--no-audio script.txt words.json` to plan with draft timing, then rerun once the narration exists. Captions and beats all key off this file, so they re-time automatically.
 
-### 3. Plan the world, then the shots
+### 3. Plan the world, then the beats
 Write `plan.json` (see `references/plan-format.md`) next to the audio and copy `captions` from `words.json`.
 
 **World map first (rule 3).**
-- List the story's locations and place them as zones in `world.zones`. Two layouts connect them:
-  - **Depth.** A location the character looks out at goes *behind* the interior on the same lane, 14 m back. Examples: an office window onto the street, a living room window onto the yard.
-  - **Lanes.** A location the story jumps to goes in the next lane, 16 m along X.
+- List the story's locations and place them as zones in `world.zones`. Glide time grows with distance, so put locations the story moves between **close together**:
+  - **Depth.** A location the character looks out at goes *behind* the interior, 14 m back. Examples: an office window onto the street, a living room window onto the yard.
+  - **Side by side.** Rooms the story walks between share a wall with a doorway, e.g. living room `[0,0]` and kitchen `[6.4,0]`.
+  - **Attached.** A story device goes on the location, not in a far lane. For example, put the glass elevator on the side of the tower as a prop in the street zone.
+  - **Lanes.** Use separate lanes 16 m apart only for locations the camera never travels between often.
 - Then add the **data props (rule 2)**: every number or quantity the narration mentions becomes a keyed prop in `world.props`, timed to its word.
   - "70 checks" is a pile whose count goes from 0 to 70.
   - "$48,500" is a `number` counting up.
   - "floor twelve" is a tower `highlight` climbing to 12.
   - "all the way up" is an elevator `floor` key.
 
-**Then the shots:**
-- **Cut on captions.** Every shot's `start` equals some caption's `start`. Walk the captions and group them into shots of 1–2 captions, so most shots last 0.5–1.3 s.
-  - Give a reveal or punchline 2–4 s.
-  - Aim for a median shot of about 0.9 s and about 7 cuts per 10 s, as the reference does.
-- **Change location by moving, not cutting.**
-  - Use `camera.to` + `via` to dolly through a window into the zone behind.
-  - Use `transition: "whip"` to swing to the next lane.
-  - Hard cuts are for the rhythm *within* a location.
-- **Show what the words say.** Each shot illustrates its own caption: "the police." shows the cop, and a number shows its prop.
-- **Mix the sizes** in the reference's proportions: roughly 30% face close-ups, 25% mediums, 25% wides and 20% specials (prop inserts, peephole POV, top-down, low-angle authority shots).
-  - Two consecutive shots shouldn't share both the same size and the same angle.
-- **Keep the camera moving.** Use `push` for most shots and `pan`/`orbit`/`rise` for variety.
-- **Stay consistent.** The same character keeps the same cast id, outfit and spot within a scene. Night scenes use `mood: night` throughout.
+**Then the beats (rule 4: one continuous take).**
+- **Beats, not cuts.** Each `shots[]` entry is a framing the camera reaches and drifts on. The camera glides between consecutive beats automatically. Never add `transition`; it is ignored.
+  - Start each beat on a caption.
+  - Beats run ~2.5–5 s, so a 58 s video has about 12–20.
+  - A small reframe on the same subject fits in 2–3 s. Crossing a room needs 4–6 s. Flying through a window to another zone needs 6–10 s.
+  - The motion check tells you exactly.
+- **Route glides through openings.** When the next beat is in another zone, give it `glide.via` waypoints through the window or doorway, and above furniture.
+- **Move people by walking.** Characters persist. Use `to` for any move the camera might see, at ≤ ~1.2 m/s, framed medium or wider.
+- **Show what the words say.** Each beat illustrates its captions: "the police." frames the cop, and a number frames its prop as it changes.
+- **Vary the framing** using the reference's mix: roughly 30% face close-ups, 25% mediums, 25% wides and 20% specials (prop inserts, peephole POV, top-down, low-angle authority shots).
+  - Two neighbouring beats shouldn't share both the same size and the same angle.
+  - The bigger the framing change, the longer the glide.
+- **In-beat life.** Use gentle `push`/`pan`/`orbit`/`rise`. The energy comes from caption pops, character reactions and props changing, not from the camera racing.
+- **Stay consistent.** The same character keeps the same cast id and outfit. A mood change between beats blends the light during the glide.
 - **Missing pieces.** If the story needs a zone or prop the engine lacks, add it in `zones.js` or `props.js` first. Follow rule 1:
   - a few rounded `block()`s, cylinders and cones
   - flat palette colours and ink outlines
@@ -85,13 +93,29 @@ Write `plan.json` (see `references/plan-format.md`) next to the audio and copy `
   - make it keyable if it carries data
 
 ### 4. Check before rendering
-Render stills, then look at the sheet:
+**Motion and continuity check** (seconds, no drawing):
+```bash
+node engine/render.mjs work/plan.json work/x.mp4 --check          # add --motion-log for per-frame °/s
+```
+It prints the peak on-screen motion and 0 cuts, then warns about:
+- any glide squeezed shorter than it needs, with how many seconds to add
+- any span faster than the limit
+- any leftover `transition`
+
+Fix every warning:
+- Lengthen the two beats around a squeezed glide, merge beats, or pick framings closer together.
+- Slow fast action: longer prop keys, slower walks, wider framing.
+
+Only raise `motion.maxMotion` if the user asks for a livelier camera. Every render runs this check first; `--strict` refuses to render while it warns.
+
+**Then render stills** and look at the sheet:
 ```bash
 node engine/render.mjs work/plan.json work/check.jpg --scale 0.5 --stills 0.5
 ```
 Fix what you see before a full render:
 - the camera inside furniture, or the subject blocked by furniture
-- a travel or whip passing through a solid wall instead of an opening (check those shots at `--stills 0.1`)
+- a glide passing through a solid wall instead of an opening (check glides at `--stills 0.1`)
+- a character popping in or out (they persist; use `to` or `hide` while off camera)
 - the subject cut off at the frame edge
 - the caption covering a face in a close-up (nudge the camera with `offset`)
 - an empty frame
@@ -109,13 +133,9 @@ node engine/render.mjs work/plan.json work/final.mp4                 # 1080x1920
 - The renderer grades the video (saturation, vignette, grain) and muxes `audio` at the end.
 - Use `--from`/`--to` (frame numbers) to re-render a section.
 
-### 6. Compare with the reference
-```bash
-python3 scripts/analyze_reference.py work/final.mp4 work/analysis
-```
-- Compare `shots.json` against the style bible's pacing table.
-- Put the storyboard next to the reference's and fix the biggest difference first.
-- Send the user the preview plus the storyboard sheet and ask what to change. Iterate in versions (`v1`, `v2`…) and keep the old ones.
+### 6. Review
+- Send the user the preview plus a stills sheet and ask what to change. Iterate in versions (`v1`, `v2`…) and keep the old ones.
+- `scripts/analyze_reference.py` makes a storyboard of any video. On a continuous take it should find about 1 "shot", because there are no cuts. More than that means something pops: look at those timestamps.
 
 ## Notes
 - Characters are 2D canvas drawings shown as camera-facing billboards in the 3D world. That's deliberate, because it's what makes the look. Don't model them in 3D.

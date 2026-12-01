@@ -1,35 +1,199 @@
 {
-  "fps": 30, "width": 1080, "height": 1920,
-  "cast": {
-    "dad": { "outfit": "#2a9d8f", "type": "sweater", "hair": "messy", "hairColor": "#8a5a2b", "glasses": true },
-    "cop": { "outfit": "#2d4fb8", "type": "uniform", "hat": "police", "shoes": "#1d2240", "build": "big" },
-    "cat": { "kind": "cat", "outfit": "#f29b38" }
+ "fps": 30,
+ "width": 1080,
+ "height": 1920,
+ "cast": {
+  "dad": {
+   "outfit": "#2a9d8f",
+   "type": "sweater",
+   "hair": "messy",
+   "hairColor": "#8a5a2b",
+   "glasses": true
   },
-  "captions": [
-    { "text": "because", "start": 0.0, "end": 0.6 },
-    { "text": "every night,", "start": 0.6, "end": 1.4 },
-    { "text": "their couch?", "start": 1.4, "end": 2.2 },
-    { "text": "dad is", "start": 2.2, "end": 2.9 },
-    { "text": "losing his mind.", "start": 2.9, "end": 3.9 },
-    { "text": "so", "start": 3.9, "end": 4.4 },
-    { "text": "he calls", "start": 4.4, "end": 5.1 },
-    { "text": "the police.", "start": 5.1, "end": 6.0 }
-  ],
-  "shots": [
-    { "start": 0, "end": 1.4, "set": "living_room", "mood": "day",
-      "actors": [ { "cast": "dad", "at": "couch_right", "sit": true, "expr": "worried" }, { "cast": "cat", "at": [-0.9, -1.2] } ],
-      "camera": { "subject": "dad", "size": "wide", "az": 12, "move": "push" } },
-    { "start": 1.4, "end": 2.2, "set": "living_room", "mood": "day", "transition": "whip",
-      "actors": [ { "cast": "dad", "at": "couch_right", "sit": true, "expr": "worried" }, { "cast": "cat", "at": [-0.3, -1.3] } ],
-      "camera": { "subject": "cat", "size": "mcu", "angle": "low", "az": -10, "move": "push" } },
-    { "start": 2.2, "end": 3.9, "set": "kitchen", "mood": "day", "transition": "zoom",
-      "actors": [ { "cast": "dad", "at": "counter", "to": [-0.6, -1.6], "expr": "worried" } ],
-      "camera": { "subject": "dad", "size": "wide", "az": 25, "angle": "high", "move": "pan" } },
-    { "start": 3.9, "end": 4.6, "set": "kitchen", "mood": "day", "transition": "whip",
-      "actors": [ { "cast": "dad", "at": "phone", "arms": "phone", "expr": "shock" } ],
-      "camera": { "subject": "dad", "size": "cu", "az": 35, "move": "push" } },
-    { "start": 4.6, "end": 6.0, "set": "living_room", "mood": "day", "transition": "zoom",
-      "actors": [ { "cast": "cop", "at": [0.2, -0.6], "expr": "smug", "arms": "hips", "talk": true }, { "cast": "dad", "at": [-1.2, -2.0] } ],
-      "camera": { "subject": "cop", "size": "mcu", "angle": "low", "az": 8, "move": "push", "roll": -3 } }
+  "cat": {
+   "kind": "cat",
+   "outfit": "#f29b38"
+  }
+ },
+ "world": {
+  "zones": [
+   {
+    "id": "living_room",
+    "type": "living_room",
+    "at": [
+     0,
+     0
+    ]
+   },
+   {
+    "id": "kitchen",
+    "type": "kitchen",
+    "at": [
+     6.4,
+     0
+    ]
+   }
   ]
+ },
+ "captions": [
+  {
+   "text": "because",
+   "start": 0.0,
+   "end": 1.4
+  },
+  {
+   "text": "every night,",
+   "start": 1.4,
+   "end": 3.2
+  },
+  {
+   "text": "their couch?",
+   "start": 3.2,
+   "end": 6.0
+  },
+  {
+   "text": "dad is",
+   "start": 6.0,
+   "end": 7.8
+  },
+  {
+   "text": "losing his mind.",
+   "start": 7.8,
+   "end": 14.0
+  },
+  {
+   "text": "so",
+   "start": 14.0,
+   "end": 15.2
+  },
+  {
+   "text": "he calls",
+   "start": 15.2,
+   "end": 17.0
+  },
+  {
+   "text": "the police.",
+   "start": 17.0,
+   "end": 19.4
+  }
+ ],
+ "shots": [
+  {
+   "start": 0,
+   "end": 3.2,
+   "set": "living_room",
+   "mood": "day",
+   "actors": [
+    {
+     "cast": "dad",
+     "at": "couch_right",
+     "sit": true,
+     "expr": "worried"
+    },
+    {
+     "cast": "cat",
+     "at": [
+      -0.4,
+      -1.3
+     ]
+    }
+   ],
+   "camera": {
+    "subject": "dad",
+    "size": "wide",
+    "az": 12
+   }
+  },
+  {
+   "start": 3.2,
+   "end": 6.0,
+   "set": "living_room",
+   "mood": "day",
+   "camera": {
+    "subject": "cat",
+    "size": "medium",
+    "az": -5,
+    "move": "push"
+   }
+  },
+  {
+   "start": 6.0,
+   "end": 9.6,
+   "set": "living_room",
+   "mood": "day",
+   "actors": [
+    {
+     "cast": "dad",
+     "at": "couch_right",
+     "to": "kitchen:doorway",
+     "expr": "worried"
+    }
+   ],
+   "camera": {
+    "subject": "dad",
+    "size": "wide",
+    "az": -15
+   }
+  },
+  {
+   "start": 9.6,
+   "end": 14.0,
+   "set": "kitchen",
+   "mood": "day",
+   "actors": [
+    {
+     "cast": "dad",
+     "at": "doorway",
+     "to": "counter",
+     "expr": "angry"
+    }
+   ],
+   "camera": {
+    "subject": "dad",
+    "size": "wide",
+    "az": 0,
+    "angle": "high"
+   }
+  },
+  {
+   "start": 14.0,
+   "end": 17.0,
+   "set": "kitchen",
+   "mood": "day",
+   "actors": [
+    {
+     "cast": "dad",
+     "at": "counter",
+     "to": "phone",
+     "expr": "worried"
+    }
+   ],
+   "camera": {
+    "subject": "dad",
+    "size": "wide",
+    "az": 15
+   }
+  },
+  {
+   "start": 17.0,
+   "end": 19.4,
+   "set": "kitchen",
+   "mood": "day",
+   "actors": [
+    {
+     "cast": "dad",
+     "at": "phone",
+     "arms": "phone",
+     "expr": "shock",
+     "talk": true
+    }
+   ],
+   "camera": {
+    "subject": "dad",
+    "size": "cu",
+    "az": 20,
+    "move": "push"
+   }
+  }
+ ]
 }

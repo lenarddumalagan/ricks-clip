@@ -82,7 +82,7 @@ export const ZONES = {
 
   kitchen(mood) {
     const g = new THREE.Group();
-    room(g, { wallColor: '#f6d24a', floor: flatFloor('#f5f7f2'), backHoles: [{ x: -1.4, y: 1.25, w: 1.0, h: 0.9 }] });
+    room(g, { wallColor: '#f6d24a', floor: flatFloor('#f5f7f2'), backHoles: [{ x: -1.4, y: 1.25, w: 1.0, h: 0.9 }], leftHoles: [{ x: 0.2, y: 0, w: 1.3, h: 2.3 }] });
     g.add(checkerFloor('#25a6a6', '#f5f7f2', 8));
     for (let i = 0; i < 4; i++) g.add(block([0.62, 0.86, 0.6], '#62c5c0', [-2.5 + i * 0.64, 0, -2.66]));
     g.add(block([2.7, 0.07, 0.68], '#fbfbf6', [-1.54, 0.86, -2.64]));
@@ -93,11 +93,11 @@ export const ZONES = {
     fr.add(block([0.18, 0.2, 0.02], '#ff6b6b', [0.1, 1.45, 0.37], { radius: 0.01 }));
     fr.position.set(0.6, 0, -2.6); g.add(fr);
     door(g, 1.8, -2.95);
-    g.add(block([0.08, 0.3, 0.16], '#d8382f', [-2.95, 1.45, -1.0]));
+    g.add(block([0.08, 0.3, 0.16], '#d8382f', [-2.95, 1.45, 1.4]));
     g.add(cylinder(0.008, 0.008, 0.5, INK, [-0.4, 2.5, -1.3], { ink: false, castShadow: false }));
     g.add(cylinder(0.08, 0.42, 0.3, '#3fb3b0', [-0.4, 2.22, -1.3], { castShadow: false, matOpts: { emissive: '#ffe8a8', emissiveIntensity: mood === 'night' ? 0.4 : 0.05 } }));
     return { group: g, seatY: 0.6, lights: mood === 'night' ? [[-0.4, 2.0, -1.3]] : [],
-      spots: { counter: [-1.6, -1.9], counter_top: [-1.6, -2.6, 0.93], fridge: [0.6, -1.7], door: [1.8, -2.2], center: [0, -0.5], phone: [-2.55, -1.0], window: [-1.4, -2.0] } };
+      spots: { counter: [-1.6, -1.9], counter_top: [-1.6, -2.6, 0.93], fridge: [0.6, -1.7], door: [1.8, -2.2], center: [0, -0.5], phone: [-2.55, 1.4], doorway: [-3.0, -0.2], window: [-1.4, -2.0] } };
   },
 
   office(mood) {
