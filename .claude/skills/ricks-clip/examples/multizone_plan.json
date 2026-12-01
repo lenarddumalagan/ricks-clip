@@ -251,7 +251,8 @@
       -7.8
      ],
      "ride": "lift",
-     "expr": "shock"
+     "expr": "shock",
+     "jump": true
     }
    ],
    "camera": {

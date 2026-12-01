@@ -53,6 +53,7 @@ const info = await page.evaluate((p) => window.init(p), plan);
   const lim = { motion: plan.motion?.maxMotion ?? 40, zoom: plan.motion?.maxZoom ?? 25 };
   const warn = [];
   for (const s of plan.shots) if (s.transition && s.transition !== 'none') warn.push(`shot @${s.start}s: "transition: ${s.transition}" ignored (continuous take: no cuts/fades/blurs)`);
+  for (const j of info.jumps || []) warn.push(`${j} (a pop if the camera sees it): walk them there with "to", or move them only while the camera is away`);
   for (const g of info.glides || []) if (g && g.capped) warn.push(`glide into shot #${g.into} @${g.start}s squeezed to ${g.seconds}s (needs ${g.wanted}s): give those two beats ${(g.wanted - g.seconds).toFixed(1)}s more, or pick framings closer together`);
   const cams = await page.evaluate((N) => { const o = []; for (let n = 0; n < N; n++) o.push(window.cameraAt(n)); return o; }, total);
   // on-screen motion in deg/s: sideways travel relative to the look distance + view rotation + zoom

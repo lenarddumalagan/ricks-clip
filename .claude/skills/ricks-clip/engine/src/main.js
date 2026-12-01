@@ -85,7 +85,13 @@ window.init = async (p) => {
   document.documentElement.style.setProperty('--h', height + 'px');
   await document.fonts.ready;
   glides = planGlides();
-  return { glides: glides.map((g, i) => g && { into: i, start: +g.ws.toFixed(2), seconds: +g.T.toFixed(2), wanted: +g.want.toFixed(2), capped: g.capped }) };
+  const jumps = [];
+  for (let i = 1; i < plan.shots.length; i++) {
+    const t0 = plan.shots[i].start;
+    const prevA = actorsAt(i - 1, t0 - 1e-3), nowA = actorsAt(i, t0 + 1e-3);
+    for (const a of nowA) { const p = prevA.find((x) => x.id === a.id); if (p && !a.st.jump && p.pos.distanceTo(a.pos) > 0.05) jumps.push(`${a.id} jumps ${p.pos.distanceTo(a.pos).toFixed(1)} m at ${t0}s`); }
+  }
+  return { jumps, glides: glides.map((g, i) => g && { into: i, start: +g.ws.toFixed(2), seconds: +g.T.toFixed(2), wanted: +g.want.toFixed(2), capped: g.capped }) };
 };
 
 // ---------------------------------------------------------------- environment & light (blendable)
@@ -107,7 +113,7 @@ function makeEnv() {
     side: THREE.BackSide, depthWrite: false,
     uniforms: { top: { value: new THREE.Color() }, bottom: { value: new THREE.Color() } },
     vertexShader: 'varying float h; void main(){ h = normalize(position).y; gl_Position = projectionMatrix * modelViewMatrix * vec4(position,1.0); }',
-    fragmentShader: 'uniform vec3 top; uniform vec3 bottom; varying float h; void main(){ gl_FragColor = vec4(mix(bottom, top, smoothstep(0.0, 0.6, h)), 1.0); #include <colorspace_fragment> }',
+    fragmentShader: 'uniform vec3 top; uniform vec3 bottom; varying float h;\nvoid main(){ gl_FragColor = vec4(mix(bottom, top, smoothstep(0.0, 0.6, h)), 1.0);\n#include <colorspace_fragment>\n}',
   }));
   g.add(sky);
   const practicals = [0, 1, 2, 3].map(() => { const l = new THREE.PointLight('#ffc070', 0, 7, 1.6); g.add(l); return l; });
@@ -137,10 +143,13 @@ function aimSun(target) {
 // ---------------------------------------------------------------- actors (persistent)
 // A character stays where they were last placed until a later beat places them again
 // (use `to` to walk them there on camera) or `hide: true` removes them.
+const legScaleOf = (a, zone, ch) => (a && a.sit ? world.seatY(zone) / (500 * (1.7 / 950) * ch.scale) : (a && a.legScale) || 1);
 function actorsAt(i, t) {
-  const last = new Map();
+  const last = new Map(), before = new Map();
   for (let j = 0; j <= i; j++) for (const a of plan.shots[j].actors || []) {
-    if (a.hide) last.delete(a.cast); else last.set(a.cast, { a, j });
+    if (a.hide) { last.delete(a.cast); continue; }
+    if (last.has(a.cast)) before.set(a.cast, last.get(a.cast));
+    last.set(a.cast, { a, j });
   }
   return [...last.values()].map(({ a, j }) => {
     const shot = plan.shots[j], ch = cast.get(a.cast);
@@ -150,7 +159,14 @@ function actorsAt(i, t) {
     const p0 = world.resolve(a.at, zone), p1 = a.to ? world.resolve(a.to, zone) : p0;
     const pos = p0.clone().lerp(p1, a.to ? glideEase(k) : 0);   // walks: gentle start, steady pace, gentle stop
     const st = { ...a };
-    if (a.sit) st.legScale = world.seatY(zone) / (500 * (1.7 / 950) * ch.scale);
+    st.legScale = legScaleOf(a, zone, ch);
+    // standing up / sitting down is animated over 0.6 s, never a pop
+    const pb = before.get(a.cast);
+    if (pb && pb.j < j) {
+      const prevLS = legScaleOf(pb.a, pb.a.zone || plan.shots[pb.j].set, ch);
+      const w = glideEase(clamp01((t - shot.start) / 0.6));
+      if (Math.abs(prevLS - st.legScale) > 0.01) st.legScale = lerp(prevLS, st.legScale, w);
+    }
     st.walk = !!a.to && k < 0.98;
     if (a.to && p1.x < p0.x) st.flip = true;
     pos.y += (a.y || 0) + (a.ride ? world.rideY(a.ride) : 0);
@@ -342,9 +358,9 @@ window.renderFrame = (n) => {
   for (const s of actors) s.ch.face(camera);
   aimSun(cam.tgt);
 
-  // gentle motion blur from real camera motion (only shows on the fastest part of long glides)
+  // optional gentle motion blur from real camera motion (plan.motionBlur: true)
   let blur = '';
-  if (prev && prev.n === n - 1) {
+  if (plan.motionBlur && prev && prev.n === n - 1) {   // off by default: every frame stays crisp
     const right = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 0), up = new THREE.Vector3().setFromMatrixColumn(camera.matrixWorld, 1);
     const dPos = cam.pos.clone().sub(prev.pos), dist = Math.max(0.5, cam.pos.distanceTo(cam.tgt));
     const fwd = cam.tgt.clone().sub(cam.pos).normalize(), pf = prev.tgt.clone().sub(prev.pos).normalize();

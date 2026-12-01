@@ -23,6 +23,7 @@ length and refuses nothing silently: it prints a motion report before rendering.
 }
 ```
 - `motion` is optional. `maxMotion` is the on-screen motion limit in °/s (sideways travel relative to the look distance, plus rotation and zoom); raise it only if the user wants a livelier camera. `minGlide` is the shortest glide in seconds.
+- `motionBlur` is optional and off by default, so every frame stays crisp. Set `true` only if the user asks for motion blur on camera moves.
 - `audio` is relative to plan.json and is muxed in at the end.
 - `captions` comes straight from `align_words.py` (`.captions`).
 
@@ -118,7 +119,8 @@ Add a zone by writing a builder that returns `{ group, spots, seatY, lights }`. 
 ### Actors
 - **Characters persist.** Once placed, a character stays where they were last placed in later beats, so you only list actors whose state changes. `hide: true` removes one.
 - `at` and `to` take a spot or local `[x, z]` of the beat's zone, `"zone:spot"`, or `{ "zone", "at" }`. `to` walks the actor across the beat with a gentle start and stop. Keep walks ≤ ~1.2 m/s and frame them medium or wider.
-- Never move a character with a new `at` while the camera can see the old or new spot: it would pop. Walk them with `to`.
+- Never move a character with a new `at` while the camera can see the old or new spot: it would pop. Walk them with `to`. The motion check lists every such jump. Add `"jump": true` to an actor to confirm a move that happens while the camera is away.
+- Sitting down and standing up (`sit` changing) animate by themselves over 0.6 s.
 - `zone` is an optional per-actor zone override.
 - `sit: true` uses the zone's seat height. `ride: "<prop id>"` stands the actor on an elevator cab. `y` adds a lift in metres.
 - `expr` is `neutral`, `happy`, `worried`, `sad`, `shock`, `angry`, `smug`, `bored` or `sleepy`.
