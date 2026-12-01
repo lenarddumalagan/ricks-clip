@@ -90,9 +90,9 @@ window.init = async (p) => {
     const t0 = plan.shots[i].start;
     world.update(t0);
     const prevA = actorsAt(i - 1, t0 - 1e-3), nowA = actorsAt(i, t0 + 1e-3);
-    for (const a of nowA) { const p = prevA.find((x) => x.id === a.id); if (p && !a.st.jump && p.pos.distanceTo(a.pos) > 0.15) jumps.push(`${a.id} jumps ${p.pos.distanceTo(a.pos).toFixed(1)} m at ${t0}s`); }
+    for (const a of nowA) { const p = prevA.find((x) => x.id === a.id); if (p && !a.st.teleport && p.pos.distanceTo(a.pos) > 0.15) jumps.push(`${a.id} jumps ${p.pos.distanceTo(a.pos).toFixed(1)} m at ${t0}s`); }
   }
-  return { jumps, glides: glides.map((g, i) => g && { into: i, start: +g.ws.toFixed(2), seconds: +g.T.toFixed(2), wanted: +g.want.toFixed(2), capped: g.capped }) };
+  return { jumps, glides: glides.map((g, i) => g && { into: i, fx: g.fx, from: plan.shots[i - 1].set, to: plan.shots[i].set, start: +g.ws.toFixed(2), seconds: +g.T.toFixed(2), wanted: +g.want.toFixed(2), capped: g.capped }) };
 };
 
 // ---------------------------------------------------------------- environment & light (blendable)
@@ -144,7 +144,15 @@ function aimSun(target) {
 // ---------------------------------------------------------------- actors (persistent)
 // A character stays where they were last placed until a later beat places them again
 // (use `to` to walk them there on camera) or `hide: true` removes them.
-const legScaleOf = (a, zone, ch) => (a && a.sit ? world.seatY(zone) / (500 * (1.7 / 950) * ch.scale) : (a && a.legScale) || 1);
+// What a character is doing in a beat: stand | sit | lie | walk | run | jump.
+function actionOf(a) { return a.action || (a.sit ? 'sit' : a.lie ? 'lie' : a.to ? (a.run ? 'run' : 'walk') : 'stand'); }
+function poseOf(a, zone) {
+  const act = actionOf(a), seat = world.seatY(zone);
+  const y = a.y ?? (act === 'lie' && a.on === 'seat' ? seat : 0);
+  return { sit: act === 'sit' ? 1 : 0, lie: act === 'lie' ? 1 : 0, y, seat };
+}
+const STRIDE = { walk: 0.75, run: 1.7 };   // metres per full gait cycle (two steps)
+
 function actorsAt(i, t) {
   const last = new Map(), before = new Map();
   for (let j = 0; j <= i; j++) for (const a of plan.shots[j].actors || []) {
@@ -152,27 +160,79 @@ function actorsAt(i, t) {
     if (last.has(a.cast)) before.set(a.cast, last.get(a.cast));
     last.set(a.cast, { a, j });
   }
-  return [...last.values()].map(({ a, j }) => {
+  const out = [...last.values()].map(({ a, j }) => {
     const shot = plan.shots[j], ch = cast.get(a.cast);
     if (!ch) throw new Error('actor ' + a.cast + ' not in cast');
-    const k = j === i ? clamp01((t - shot.start) / (shot.end - shot.start)) : 1;
-    const zone = a.zone || shot.set;
+    const tIn = j === i ? Math.max(0, t - shot.start) : shot.end - shot.start;
+    const k = clamp01(tIn / (shot.end - shot.start));
+    const zone = a.zone || shot.set, act = actionOf(a);
     const p0 = world.resolve(a.at, zone), p1 = a.to ? world.resolve(a.to, zone) : p0;
-    const pos = p0.clone().lerp(p1, a.to ? glideEase(k) : 0);   // walks: gentle start, steady pace, gentle stop
-    const st = { ...a };
-    st.legScale = legScaleOf(a, zone, ch);
-    // standing up / sitting down is animated over 0.6 s, never a pop
-    const pb = before.get(a.cast);
+    const travel = p0.distanceTo(p1), e = a.to ? glideEase(k) : 0;   // gentle start, steady pace, gentle stop
+    const pos = p0.clone().lerp(p1, e);
+    const st = { ...a, teleport: !!(a.teleport || a.jump === true) };
+    // pose (sit / lie / height) blends from the previous beat over 0.6 s: never a pop
+    const pose = poseOf(a, zone), pb = before.get(a.cast);
     if (pb && pb.j < j) {
-      const prevLS = legScaleOf(pb.a, pb.a.zone || plan.shots[pb.j].set, ch);
-      const w = glideEase(clamp01((t - shot.start) / 0.6));
-      if (Math.abs(prevLS - st.legScale) > 0.01) st.legScale = lerp(prevLS, st.legScale, w);
+      const pz = pb.a.zone || plan.shots[pb.j].set;
+      const pp = poseOf(pb.a, pz), w = glideEase(clamp01(tIn / 0.6));
+      for (const key of ['sit', 'lie', 'y']) pose[key] = lerp(pp[key], pose[key], w);
+      // a small shift that comes with a pose change (scooting along the couch) glides too
+      if (!a.to) {
+        const prevEnd = world.resolve(pb.a.to || pb.a.at, pz);
+        if (prevEnd.distanceTo(pos) < 1.0) pos.copy(prevEnd.lerp(pos, w));
+      }
     }
-    st.walk = !!a.to && k < 0.98;
-    if (a.to && p1.x < p0.x) st.flip = true;
-    pos.y += (a.y || 0) + (a.ride ? world.rideY(a.ride) : 0);
-    return { id: a.cast, ch, pos, st };
+    Object.assign(st, { sit: pose.sit, lie: pose.lie, seat: pose.seat });
+    // gait: legs cycle with the distance actually covered, so feet never slide
+    const moving = !!a.to && k < 0.995 && travel > 0.05;
+    const gait = act === 'run' ? 'run' : 'walk';
+    st.gait = moving ? gait : null;
+    st.phase = (travel * e) / STRIDE[gait];
+    // jump(s): each 0.55 s, starting `delay` s into the beat
+    st.jump = 0; st.air = 0;
+    if (act === 'jump') {
+      const n = a.jumps || 1, H = (a.height || 0.45) / (1.7 / 950) / ch.scale, d0 = a.delay ?? 0.15;
+      for (let q = 0; q < n; q++) {
+        const u = (tIn - d0 - q * 0.7) / 0.55;
+        if (u > 0 && u < 1) { st.jump = H * 4 * u * (1 - u); st.air = Math.sin(Math.PI * u); }
+      }
+    }
+    // facing: travel direction while moving; else `face` (deg, spot, cast id, "camera")
+    st.yaw = null;
+    if (moving) st.yaw = Math.atan2(p1.x - p0.x, p1.z - p0.z);
+    else if (typeof a.face === 'number') st.yaw = (a.face * Math.PI) / 180 + ((world.zoneSpecs.get(zone)?.rotY || 0) * Math.PI) / 180;
+    else if (a.face && a.face !== 'camera') st.faceAt = a.face;
+    else if (a.to && a.face !== 'camera') st.yaw = Math.atan2(p1.x - p0.x, p1.z - p0.z);   // arrived: keep facing the way they walked
+    pos.y += pose.y + (a.ride ? world.rideY(a.ride) : 0);
+    return { id: a.cast, ch, pos, st, zone };
   });
+  // "face": "<spot or cast id>" resolves after everyone is placed
+  for (const s of out) if (s.st.faceAt) {
+    const other = out.find((o) => o.id === s.st.faceAt);
+    const pr = world.props.get(s.st.faceAt);
+    const tp = other ? other.pos : pr ? pr.inst.group.position : world.resolve(s.st.faceAt, s.zone);
+    s.st.yaw = Math.atan2(tp.x - s.pos.x, tp.z - s.pos.z);
+  }
+  return out;
+}
+// Which drawing (front / side / back) a character shows to a given camera.
+function viewFor(s, cam) {
+  if (s.st.yaw == null) return { view: 'front', dir: 1 };
+  const f = new THREE.Vector3(Math.sin(s.st.yaw), 0, Math.cos(s.st.yaw));
+  const toCam = cam.position.clone().sub(s.pos).setY(0).normalize();
+  const d = f.dot(toCam);
+  if (d > 0.62) return { view: 'front', dir: 1 };
+  if (d < -0.62) return { view: 'back', dir: 1 };
+  const right = new THREE.Vector3().setFromMatrixColumn(cam.matrixWorld, 0);
+  return { view: 'side', dir: f.dot(right) >= 0 ? 1 : -1 };
+}
+function placeActors(actors, cam, t) {
+  for (const ch of cast.values()) ch.group.visible = false;
+  for (const s of actors) {
+    s.ch.group.visible = true; s.ch.group.position.copy(s.pos);
+    s.ch.draw({ ...s.st, ...viewFor(s, cam) }, t);
+    s.ch.face(cam);
+  }
 }
 
 // ---------------------------------------------------------------- camera
@@ -315,6 +375,18 @@ function planGlides() {
     const s = plan.shots[i], p = plan.shots[i - 1];
     world.update(s.start); setLight(s.mood || 'day');
     const A = beatCamera(i - 1, s.start), B = beatCamera(i, s.start);
+    const fx = s.reveal ? { fx: 'reveal', ...s.reveal } : s.enter ? { fx: 'enter', ...s.enter } : null;
+    if (fx) {
+      // Screen transition: the camera pulls back from (reveal) or pushes into (enter) a
+      // screen that shows the other location's live view — no cut, no fade.
+      const Sx = screenPose(fx.screen, fx.fx === 'reveal' ? B.fov : A.fov);
+      const want = Math.max(2.0, 1.12 * (fx.fx === 'reveal' ? glideNeed(Sx, B, [], 0) : glideNeed(A, Sx, [], 0)));
+      const T0 = fx.seconds ?? want;
+      const room = 0.95 * (fx.fx === 'reveal' ? s.end - s.start : p.end - p.start);
+      const T = Math.min(T0, room), ws = fx.fx === 'reveal' ? s.start : s.start - T;
+      out.push({ ...fx, j: i, ws, we: ws + T, T, want, capped: T < Math.min(T0, want) - 0.05 });
+      continue;
+    }
     const gz = (s.glide || {}).zone || p.set;
     const route = (s.glide || {}).via ? null : autoRoute(A, B);
     const viaPts = route || vias((s.glide || {}).via, gz, A, B);
@@ -335,6 +407,7 @@ function planGlides() {
   for (let i = 2; i < out.length; i++) {
     const g = out[i], end = plan.shots[i].end;
     if (g.ws >= out[i - 1].we) continue;
+    if (g.fx === 'enter') { g.ws = out[i - 1].we; g.T = Math.max(0.3, g.we - g.ws); g.capped = g.T < g.want - 0.05; continue; }
     g.ws = out[i - 1].we;
     g.T = Math.max(0.3, Math.min(g.T, end - 0.1 - g.ws));
     g.we = g.ws + g.T; g.capped = g.T < g.want - 0.05;
@@ -348,6 +421,16 @@ function cameraNow(t) {
   if (i < 0) i = t < plan.shots[0].start ? 0 : last;
   for (let j = 1; j < glides.length; j++) {
     const g = glides[j];
+    if (g.fx) {
+      if (!(t >= g.ws && t < g.we)) continue;
+      const e = glideEase((t - g.ws) / g.T), s = plan.shots[j], p = plan.shots[j - 1];
+      if (g.fx === 'reveal') {
+        const B = beatCamera(j, t), Sx = screenPose(g.screen, B.fov);
+        return { glide: true, fx: g, cam: glideAt(Sx, B, [], e, 0), i: j, moodA: s.mood || 'day', moodB: s.mood || 'day', w: 0 };
+      }
+      const A = beatCamera(j - 1, t), Sx = screenPose(g.screen, A.fov);
+      return { glide: true, fx: g, cam: glideAt(A, Sx, [], e, 0), i: j - 1, moodA: p.mood || 'day', moodB: p.mood || 'day', w: 0 };
+    }
     if (t >= g.ws && t < g.we) {
       const e = glideEase((t - g.ws) / g.T);
       const A = beatCamera(j - 1, t), B = beatCamera(j, t), s = plan.shots[j];
@@ -357,6 +440,49 @@ function cameraNow(t) {
   }
   const m = plan.shots[i].mood || 'day';
   return { cam: beatCamera(i, t), i, moodA: m, moodB: m, w: 0 };
+}
+
+// ---------------------------------------------------------------- screen transitions
+function screenInfo(id) {
+  const p = world.props.get(id);
+  if (!p || !p.inst.screen) throw new Error(`"${id}" is not a screen prop (use tv, laptop, phone, poster, frame or billboard)`);
+  const sc = p.inst.screen; p.inst.group.updateMatrixWorld(true);
+  const m = sc.mesh.matrixWorld, k = new THREE.Vector3().setFromMatrixScale(m);
+  return { mesh: sc.mesh, c: new THREE.Vector3().setFromMatrixPosition(m), n: new THREE.Vector3(0, 0, 1).transformDirection(m), w: sc.w * k.x, h: sc.h * k.y };
+}
+// camera pose at which the screen exactly fills the frame (fit height, or width for tall screens)
+function screenPose(id, fov) {
+  const si = screenInfo(id), av = plan.render.width / plan.render.height, as = si.w / si.h;
+  const visH = as >= av ? si.h : si.w / av, dist = visH / 2 / Math.tan((fov * Math.PI) / 360);
+  return { pos: si.c.clone().add(si.n.clone().multiplyScalar(dist)), tgt: si.c.clone(), fov, roll: 0, fish: 0 };
+}
+const innerCam = new THREE.PerspectiveCamera(50, 1, 0.05, 600);
+const screenRT = new Map();
+// Paint the other location's view onto the screen: same framing, same light, same people.
+function renderScreen(g, t) {
+  const si = screenInfo(g.screen), av = plan.render.width / plan.render.height, as = si.w / si.h;
+  const inner = g.fx === 'reveal' ? g.j - 1 : g.j;
+  const tCam = g.fx === 'reveal' ? plan.shots[g.j - 1].end - 1e-3 : plan.shots[g.j].start;
+  const C = beatCamera(inner, tCam);
+  const visH = as >= av ? si.h : si.w / av, r = visH / si.h;
+  innerCam.fov = (2 * Math.atan(Math.tan((C.fov * Math.PI) / 360) / r) * 180) / Math.PI;
+  innerCam.aspect = as; innerCam.updateProjectionMatrix();
+  innerCam.position.copy(C.pos); innerCam.up.set(0, 1, 0); innerCam.lookAt(C.tgt);
+  if (C.roll) innerCam.rotateZ((C.roll * Math.PI) / 180);
+  innerCam.updateMatrixWorld();
+  const H = Math.min(4096, Math.round(plan.render.height / r)), W = Math.min(4096, Math.round(H * as));
+  let rt = screenRT.get(g.screen);
+  if (!rt || rt.height !== H || rt.width !== W) {
+    rt = new THREE.WebGLRenderTarget(W, H, { samples: 4 }); rt.texture.colorSpace = THREE.SRGBColorSpace; screenRT.set(g.screen, rt);
+  }
+  setLight(plan.shots[inner].mood || 'day');
+  placeActors(actorsAt(inner, g.fx === 'reveal' ? t : plan.shots[g.j].start), innerCam, t);
+  aimSun(C.tgt);
+  si.mesh.visible = false;
+  renderer.setRenderTarget(rt); renderer.render(scene, innerCam); renderer.setRenderTarget(null);
+  si.mesh.visible = true;
+  if (!si.mesh.userData.live) si.mesh.userData.live = new THREE.MeshBasicMaterial({ toneMapped: false });
+  si.mesh.userData.live.map = rt.texture; si.mesh.material = si.mesh.userData.live;
 }
 
 // ---------------------------------------------------------------- captions
@@ -384,23 +510,24 @@ window.archInfo = () => { const a = arch(); return { rooms: a.rooms, portals: a.
 window.cameraAt = (n) => {
   const t = n / fps;
   world.update(t);
-  const { cam, glide } = cameraNow(t);
+  const { cam, glide, fx } = cameraNow(t);
   const ar = arch(), rt = world.roomAt(cam.tgt, ar);
   const out = !glide && rt && !world.roomAt(cam.pos, ar);
-  return { p: cam.pos.toArray(), t: cam.tgt.toArray(), f: cam.fov, out };
+  return { p: cam.pos.toArray(), t: cam.tgt.toArray(), f: cam.fov, out, fx: fx ? fx.fx + fx.j : null };
 };
 
 let prev = null;
 window.renderFrame = (n) => {
   const t = n / fps;
   world.update(t);
-  const { cam, i, moodA, moodB, w } = cameraNow(t);
+  const { cam, i, moodA, moodB, w, fx } = cameraNow(t);
+  if (fx) renderScreen(fx, t);
+  else for (const g of glides) if (g && g.fx && g.live && i === g.j && t >= g.we) renderScreen(g, t);   // keep a TV playing
   setLight(moodA, moodB, w);
-  for (const ch of cast.values()) ch.group.visible = false;
   const actors = actorsAt(i, t);
-  for (const s of actors) { s.ch.group.visible = true; s.ch.group.position.copy(s.pos); s.ch.draw(s.st, t); }
   applyCam(cam);
-  for (const s of actors) s.ch.face(camera);
+  camera.updateMatrixWorld();
+  placeActors(actors, camera, t);
   aimSun(cam.tgt);
 
   // optional gentle motion blur from real camera motion (plan.motionBlur: true)

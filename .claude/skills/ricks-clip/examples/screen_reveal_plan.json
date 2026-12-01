@@ -1,0 +1,226 @@
+{
+ "fps": 30,
+ "width": 1080,
+ "height": 1920,
+ "cast": {
+  "dad": {
+   "outfit": "#2a9d8f",
+   "type": "sweater",
+   "hair": "messy",
+   "glasses": true
+  },
+  "mom": {
+   "outfit": "#f28ab2",
+   "type": "dress",
+   "hair": "bun",
+   "hairColor": "#f08a3c"
+  },
+  "cat": {
+   "kind": "cat",
+   "outfit": "#f29b38"
+  }
+ },
+ "world": {
+  "zones": [
+   {
+    "id": "office",
+    "type": "office",
+    "at": [
+     0,
+     0
+    ]
+   },
+   {
+    "id": "house",
+    "type": "living_room",
+    "at": [
+     40,
+     0
+    ]
+   }
+  ],
+  "props": [
+   {
+    "id": "checks",
+    "type": "pile",
+    "kind": "checks",
+    "zone": "office",
+    "at": "desk_top",
+    "count": 0,
+    "keys": [
+     {
+      "t": 0.3,
+      "count": 0
+     },
+     {
+      "t": 3.5,
+      "count": 60
+     }
+    ]
+   },
+   {
+    "id": "tv",
+    "type": "tv",
+    "zone": "house",
+    "at": [
+     0.1,
+     3.3
+    ],
+    "rotY": 180,
+    "w": 1.4
+   },
+   {
+    "id": "phone",
+    "type": "phone",
+    "zone": "house",
+    "at": [
+     0.95,
+     3.25,
+     0.5
+    ],
+    "rotY": 180
+   }
+  ]
+ },
+ "captions": [
+  {
+   "text": "every day",
+   "start": 0.0,
+   "end": 2.0
+  },
+  {
+   "text": "the checks piled up",
+   "start": 2.0,
+   "end": 4.5
+  },
+  {
+   "text": "and his family",
+   "start": 4.5,
+   "end": 7.5
+  },
+  {
+   "text": "saw it",
+   "start": 7.5,
+   "end": 10.0
+  },
+  {
+   "text": "on the news.",
+   "start": 10.0,
+   "end": 15.0
+  },
+  {
+   "text": "so she called him.",
+   "start": 15.0,
+   "end": 23.0
+  }
+ ],
+ "shots": [
+  {
+   "start": 0,
+   "end": 4.5,
+   "set": "office",
+   "mood": "day",
+   "actors": [
+    {
+     "cast": "dad",
+     "at": "desk",
+     "action": "sit",
+     "expr": "happy"
+    }
+   ],
+   "camera": {
+    "subject": "dad",
+    "size": "medium",
+    "az": 0,
+    "angle": "high",
+    "move": "push"
+   }
+  },
+  {
+   "start": 4.5,
+   "end": 10.0,
+   "set": "house",
+   "mood": "day",
+   "reveal": {
+    "screen": "tv"
+   },
+   "actors": [
+    {
+     "cast": "mom",
+     "at": "couch",
+     "action": "sit",
+     "face": "tv",
+     "expr": "neutral"
+    },
+    {
+     "cast": "cat",
+     "at": [
+      0.75,
+      -1.85
+     ],
+     "y": 0.5,
+     "face": "tv"
+    }
+   ],
+   "camera": {
+    "subject": "tv",
+    "size": "establish",
+    "az": 180,
+    "angle": "high",
+    "lens": "wide",
+    "offset": [
+     0,
+     -0.3,
+     -3.2
+    ]
+   }
+  },
+  {
+   "start": 10.0,
+   "end": 19.0,
+   "set": "house",
+   "mood": "day",
+   "actors": [
+    {
+     "cast": "mom",
+     "at": "couch",
+     "action": "sit",
+     "face": "camera",
+     "expr": "shock"
+    }
+   ],
+   "camera": {
+    "subject": "mom",
+    "size": "mcu",
+    "az": 180,
+    "angle": "high",
+    "move": "push"
+   }
+  },
+  {
+   "start": 19.0,
+   "end": 23.0,
+   "set": "office",
+   "mood": "day",
+   "enter": {
+    "screen": "phone"
+   },
+   "actors": [
+    {
+     "cast": "dad",
+     "at": "desk",
+     "action": "sit",
+     "arms": "phone",
+     "expr": "shock",
+     "talk": true
+    }
+   ],
+   "camera": {
+    "subject": "dad",
+    "size": "mcu",
+    "az": 0,
+    "angle": "high"
+   }
+  }
+ ]
+}

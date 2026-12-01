@@ -54,6 +54,8 @@ const info = await page.evaluate((p) => window.init(p), plan);
   const warn = [];
   for (const s of plan.shots) if (s.transition && s.transition !== 'none') warn.push(`shot @${s.start}s: "transition: ${s.transition}" ignored (continuous take: no cuts/fades/blurs)`);
   for (const j of info.jumps || []) warn.push(`${j} (a pop if the camera sees it): walk them there with "to", or move them only while the camera is away`);
+  const tips = [];
+  for (const g of info.glides || []) if (g && !g.fx && g.wanted > 7 && g.from !== g.to) tips.push(`glide into shot #${g.into} (${g.from} → ${g.to}) needs ${g.wanted}s: a far jump like this can be a screen transition instead ("reveal"/"enter" with a tv, laptop, phone, poster, frame or billboard)`);
   for (const g of info.glides || []) if (g && g.capped) warn.push(`glide into shot #${g.into} @${g.start}s squeezed to ${g.seconds}s (needs ${g.wanted}s): give those two beats ${(g.wanted - g.seconds).toFixed(1)}s more, or pick framings closer together`);
   if (flag('arch', false)) console.log(JSON.stringify(await page.evaluate(() => window.archInfo())));
   const cams = await page.evaluate((N) => { const o = []; for (let n = 0; n < N; n++) o.push(window.cameraAt(n)); return o; }, total);
@@ -62,6 +64,7 @@ const info = await page.evaluate((p) => window.init(p), plan);
   let maxM = 0, maxZ = 0; const bad = [];
   for (let n = 1; n < cams.length; n++) {
     const a = cams[n - 1], b = cams[n];
+    if (a.fx !== b.fx) continue;   // swap between a location and its image on a screen: identical frames, not a move
     const db = sub(b.t, b.p), dist = Math.max(0.5, len(db)), ub = db.map((x) => x / (len(db) || 1));
     const da = sub(a.t, a.p), ua = da.map((x) => x / (len(da) || 1));
     const dp = sub(b.p, a.p), along = dot(dp, ub), perp = len(dp.map((x, i) => x - ub[i] * along));
@@ -78,6 +81,7 @@ const info = await page.evaluate((p) => window.init(p), plan);
   for (const [a, b] of spans) warn.push(`too fast ${(a / fps).toFixed(2)}–${(b / fps).toFixed(2)}s (on-screen motion over ${lim.motion}°/s): slow the action there (longer beat, longer prop keys) or frame it from further away`);
   console.log(`motion: peak on-screen ${maxM.toFixed(0)}°/s (limit ${lim.motion}), zoom ${maxZ.toFixed(0)}°/s · ${(info.glides || []).filter(Boolean).length} glides, 0 cuts`);
   for (const w of warn) console.log('  WARN ' + w);
+  for (const w of tips) console.log('  TIP  ' + w);
   if (flag('check', false)) { await browser.close(); server.close(); process.exit(warn.length ? 3 : 0); }
   if (warn.length && flag('strict', false)) { console.error('strict: fix the warnings above'); await browser.close(); server.close(); process.exit(3); }
 }

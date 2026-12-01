@@ -9,7 +9,7 @@ Turns a story plus the user's narration into a short that matches the reference 
 and captions, filmed as one continuous take. The numbers that define the look are in `references/style-bible.md`.
 Read that file first; you'll match the reference only if you hit those numbers.
 
-Four production rules apply to every video. They are explained in the style bible:
+Five production rules apply to every video. They are explained in the style bible:
 1. **Simplified low-poly geometry, real buildings.** Sets are clean, chunky and geometric with flat toon colours and no clutter, so the flat 2D characters are always the focal point.
    - Rooms are closed, with thick walls, ceilings and real doorways. Buildings have real insides: the glass elevator rides up inside the tower's atrium.
    - The camera stays inside the room it films, so nothing ever looks cut open.
@@ -20,6 +20,10 @@ Four production rules apply to every video. They are explained in the style bibl
    - Moves ease in and out.
    - Mid-flight the camera looks where it is going.
    - Characters persist and walk on camera.
+   - **Exception for far jumps.** When the story jumps to a far or different environment (office → home, inside → outside), the camera may pull back from, or push into, a TV, laptop, phone, poster, frame or billboard showing the other place (`reveal` / `enter`). The frame at the swap is identical, so it is still one continuous shot.
+5. **Living characters.** They are flat cutouts but not stuck facing the camera.
+   - They face where they walk, face each other, and show their backs or profiles.
+   - They stand, sit, lie down, walk, run and jump, with smooth changes between poses.
 
 ## Files
 | Path | What |
@@ -35,6 +39,8 @@ Four production rules apply to every video. They are explained in the style bibl
 | `engine/src/world.js` | Puts every zone and prop into one continuous coordinate space and animates prop `keys` |
 | `engine/src/character.js` | 2D character painter. Add outfits, hats and expressions here. |
 | `examples/sample_plan.json` | 19 s: living room → doorway → kitchen, with the dad walking on camera |
+| `examples/screen_reveal_plan.json` | 23 s: office → pull back: it was on the living-room TV → mom reacts → push into her phone → back in the office |
+| `examples/movements_plan.json` | 17 s: walk, run, jump, sit, lie on the couch, walk away (front / side / back views) |
 | `examples/multizone_plan.json` | 41 s: office → out the window → tower band climbing → in through the entrance → lobby → elevator ride inside the atrium |
 
 Run all commands from this skill's directory. Run `bash scripts/setup.sh` once per machine.
@@ -85,7 +91,14 @@ Write `plan.json` (see `references/plan-format.md`) next to the audio and copy `
   - Watch someone walk through a doorway from the room they leave, then follow them into the next room.
   - Film a tall building from across the street looking up, not by flying 30 m up and down past its facade.
   - Let a character pause (e.g. at an entrance) while the camera arrives, then walk.
-- **Move people by walking.** Characters persist. Use `to` for any move the camera might see, at ≤ ~1.2 m/s, framed medium or wider.
+- **Act it out.** Characters persist, so only list what changes.
+  - Use `action` (`walk`, `run`, `jump`, `sit`, `lie`) and `to` for anything the camera might see.
+  - Use `face` to point people at each other, at a TV, or away from the camera.
+  - Give each beat some physical business: someone sits down, gets up, walks to the window, jumps for joy, runs out.
+  - Frame runs wide, and walks medium or wider.
+- **Far jumps use a screen.** Going to a far or different environment? Put a screen prop (`tv`, `laptop`, `phone`, `poster`, `frame`, `billboard`) where the story can use it and add `reveal` (on the arriving beat) or `enter` (to push in from the previous one).
+  - Prefer story-meaningful screens: the news on the family TV, a video call on a phone, a photo on the wall, a billboard on the street.
+  - Use at most one or two per video, so they stay special.
 - **Show what the words say.** Each beat illustrates its captions: "the police." frames the cop, and a number frames its prop as it changes.
 - **Vary the framing** using the reference's mix: roughly 30% face close-ups, 25% mediums, 25% wides and 20% specials (prop inserts, peephole POV, top-down, low-angle authority shots).
   - Two neighbouring beats shouldn't share both the same size and the same angle.
@@ -122,7 +135,8 @@ Fix what you see before a full render:
 - the camera inside furniture, or the subject blocked by furniture
 - a glide grazing a wall or a door jamb (check glides at `--stills 0.1`)
 - anything that looks unnatural: a lift outside its building, a room you can see out of through a missing wall, a character floating or walking through furniture
-- a character popping in or out (they persist; use `to` or `hide` while off camera)
+- a character popping in or out (they persist; use `to` or `hide` while off camera, `teleport: true` to confirm an off-camera move)
+- a screen transition whose end framing hides the screen or the people (the reveal should end on a readable composition)
 - the subject cut off at the frame edge
 - the caption covering a face in a close-up (nudge the camera with `offset`)
 - an empty frame

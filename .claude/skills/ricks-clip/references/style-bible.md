@@ -44,6 +44,10 @@ unbroken camera move through the connected world. Keep the reference's *energy* 
 - Pops in over ~2 frames (scale 0.82 → 1) and holds until the next caption.
 
 ## Characters
+- They stay flat 2D cutouts (the look), but are NOT stuck facing the camera.
+  - Each has a facing direction in the world and is drawn from the matching side: front, side profile, or back.
+  - They face where they walk, face each other when talking, and turn their backs to watch a TV.
+- Movements: stand, sit (bent knees), lie down (floor or couch), walk, run (pumping arms, forward lean), jump (arms up, legs tucked). Changes between them animate.
 - Big white ball head with a thick ink outline, dot eyes and a tiny mouth line. Brows carry the emotion.
 - Bean torso in one flat colour with a soft shade on one side. Thin black stick legs and arms, small round hands.
 - Height about 1.7 m in world units. The head is about 25% of the height, the torso about 23% and the legs about 50%.
@@ -86,7 +90,11 @@ unbroken camera move through the connected world. Keep the reference's *energy* 
    - Layout: zones sit along shared Z-depth corridors (one behind another, joined by real window openings) and X-axis lanes (side by side, 16 m apart).
    - This lets the camera glide through a window into the next location, or along a lane to the next one. Every location change is a camera move; there are no cuts at all.
    - Plan the world map first, then the beats. Put the locations a story moves between close together and connect them the way real places connect: the kitchen through a doorway next to the living room, the office window looking onto the street, the tower's entrance on that street. Then the camera follows a path a real camera could take.
-4. **One continuous take.** No cuts, fades or blur/whip transitions. Smooth, unhurried camera moves only. See Pacing above.
+4. **One continuous take.** No cuts, fades or blur/whip transitions. Smooth camera moves only. See Pacing above.
+   - **Screen transitions for far jumps.** When the story jumps somewhere far or to a different environment (office → home, inside → outside), the camera may pull back from, or push into, a TV, laptop, phone, poster, picture frame or billboard showing the other place.
+     - For example, the office we were just in turns out to be on the living-room TV.
+     - The frame at the swap is identical, so it is still one continuous shot.
+     - Use it only for those far jumps; nearby moves glide.
 
 ## Story shape (the reference)
 1. **Hook (0–3 s).** The whole premise in one sentence ("A man moved into a house where every single night, one couch moved an inch to the left.").

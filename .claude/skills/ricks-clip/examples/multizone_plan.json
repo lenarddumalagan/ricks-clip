@@ -227,7 +227,7 @@
      "at": "plaza",
      "to": "entrance",
      "expr": "worried",
-     "jump": true
+     "teleport": true
     }
    ],
    "camera": {

@@ -87,6 +87,11 @@ Add a zone by writing a builder that returns `{ group, spots, seatY, lights }`. 
 | `sign` | `text`, `w`, `h`, `bg`, `fg`, `post` | board on posts, e.g. FOR SALE / SOLD / a bank name |
 | `car` | `color`, `top`, `police` | low-poly car facing +x. Key its `at` to drive it. |
 | `box` | `size`, `color` | plain block |
+| `tv` | `w` (1.4–1.6), `stand` (cabinet, default true) | TV on a cabinet. A **screen** for screen transitions. |
+| `laptop` | `w` | open laptop (screen tilted back). A **screen**. |
+| `phone` | `w`, `stand` | phone standing on a small stand (portrait). A **screen**. |
+| `poster`, `frame` | `w`, `h`, `wallY`, `frameColor` | framed picture (portrait). A **screen** that freezes on the image. |
+| `billboard` | `w`, `h`, `height` | street billboard on posts. A **screen**. |
 
 ## Character spec (`cast`)
 | key | values | default |
@@ -118,17 +123,32 @@ Add a zone by writing a builder that returns `{ group, spots, seatY, lights }`. 
   - `lookAhead` (0–1): how much the camera looks along its path mid-glide. The default is 0.85 with waypoints and 0.35 without.
   - The glide straddles the beat boundary, borrowing time from both beats.
 - `transition` is **ignored**. The renderer warns if a plan still has one.
+- **Screen transitions, for far jumps only.** When the next location is far away or a different environment (office → home, inside → outside, another city), use one of these instead of a long glide. Both are seamless: at the swap moment the frame on screen is identical to the real view, so there is still no cut. The motion check prints a TIP when a glide is long enough to deserve one.
+  - `"reveal": { "screen": "<prop id>", "seconds": 3 }` on the beat you ARRIVE in. The new beat starts with that screen filling the frame and showing the previous location's last framing, live. The camera then pulls back to this beat's framing, revealing it was on a TV, laptop, phone, poster, frame or billboard here.
+  - `"enter": { "screen": "<prop id>", "seconds": 2.5 }` on the beat you GO TO. During the end of the previous beat the camera pushes into a screen in the previous location, which shows this beat's opening framing. When the screen fills the frame, the camera is simply in the new place.
+  - `live: true` keeps a reveal's TV playing for the rest of the beat; otherwise it holds the last image.
+  - Stage it so the path is a clean dolly. Put the screen where the audience naturally looks (a TV in front of the couch, a phone on a table) with nothing between it and the camera's end framing. Glance at the swap in the stills.
+  - Prefer portrait screens (phone, poster, frame) or a frame-filling TV; landscape screens fill the frame by height.
 
 ### Actors
 - **Characters persist.** Once placed, a character stays where they were last placed in later beats, so you only list actors whose state changes. `hide: true` removes one.
-- `at` and `to` take a spot or local `[x, z]` of the beat's zone, `"zone:spot"`, or `{ "zone", "at" }`. `to` walks the actor across the beat with a gentle start and stop. Keep walks ≤ ~1.2 m/s and frame them medium or wider.
-- Never move a character with a new `at` while the camera can see the old or new spot: it would pop. Walk them with `to`. The motion check lists every such jump. Add `"jump": true` to an actor to confirm a move that happens while the camera is away.
-- Sitting down and standing up (`sit` changing) animate by themselves over 0.6 s.
-- `zone` is an optional per-actor zone override.
-- `sit: true` uses the zone's seat height. `ride: "<prop id>"` stands the actor on an elevator cab. `y` adds a lift in metres.
+- `at` and `to` take a spot or local `[x, z]` of the beat's zone, `"zone:spot"`, or `{ "zone", "at" }`. `to` moves the actor across the beat with a gentle start and stop.
+- **`action`** is `stand` (default), `sit`, `lie`, `walk`, `run` or `jump`:
+  - `walk` and `run` need `to`. Legs cycle with the real distance covered, so feet never slide. A walk is ≤ ~1.2 m/s; a run is ~2–4 m/s, framed wide.
+  - `sit` uses the zone's seat height (couches, chairs).
+  - `lie` lies down on the floor, or on a seat with `"on": "seat"` (e.g. the couch), or at `y` metres.
+  - `jump` does `jumps` (default 1) jumps of `height` m (0.45), starting `delay` s (0.15) into the beat. It can combine with `to`.
+  - Older plans: `sit: true`, `lie: true`, `run: true` still work.
+  - Changing between stand, sit and lie (and height) animates over 0.6 s.
+- **`face`**: characters are not stuck facing the camera.
+  - Moving characters face where they go.
+  - Otherwise `face` takes a spot, a cast id (`"face": "cat"`), a prop id (`"face": "tv"`), an angle in degrees (0 = toward +z, 90 = toward +x), or `"camera"` (the default for standing characters).
+  - The painter shows the matching view: front, side profile (one eye, profile hat and hair) or back (hair, no face). Use it to make characters talk to each other side-on, walk away from the camera, or watch a TV with their backs to us.
+- Never move a character with a new `at` while the camera can see the old or new spot: it would pop. Walk or run them with `to`. The motion check lists every such jump; add `"teleport": true` to confirm a move that happens while the camera is away.
+- `zone` is an optional per-actor zone override. `ride: "<prop id>"` stands the actor on an elevator cab. `y` adds a lift in metres.
 - `expr` is `neutral`, `happy`, `worried`, `sad`, `shock`, `angry`, `smug`, `bored` or `sleepy`.
-- `arms` is `down`, `hips`, `wave`, `point`, `up`, `hold` or `phone`.
-- Other flags: `talk`, `blink`, `look`, `tilt`, `flip`.
+- `arms` is `down`, `hips`, `wave`, `point`, `up`, `hold` or `phone`. Walking and running swing or pump the arms automatically.
+- Other flags: `talk`, `blink`, `look`, `tilt`.
 
 ### Camera, presets
 | key | values |

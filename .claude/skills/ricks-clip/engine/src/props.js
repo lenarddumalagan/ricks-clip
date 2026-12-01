@@ -278,4 +278,53 @@ function box(spec) {
   return { group: g, apply() {}, focus: () => [0, (spec.size || [1, 1, 1])[1] / 2, 0] };
 }
 
-export const PROPS = { pile, button_panel: buttonPanel, tower, elevator, coin_board: coinBoard, bar_chart: barChart, number, sign, car, box };
+// ---------------------------------------------------------------- screens (for screen-reveal transitions)
+// Every screen prop exposes `screen: { mesh, w, h }`: a flat, unlit surface facing local +z.
+// During a reveal/enter transition the renderer paints another location's live view on it.
+function screenSurface(w, h, idle) {
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ color: idle, toneMapped: false }));
+  m.userData.idle = m.material;
+  return m;
+}
+function tv(spec) {
+  const g = new THREE.Group(), w = spec.w || 1.6, h = w * 9 / 16, y0 = spec.stand === false ? 0 : 0.55;
+  if (spec.stand !== false) g.add(block([w * 1.05, 0.5, 0.45], spec.cabinet || '#7a5236', [0, 0, 0]));
+  g.add(block([w + 0.1, h + 0.1, 0.08], '#1d2129', [0, y0 + 0.1, 0]));
+  g.add(block([0.08, 0.1, 0.2], '#1d2129', [0, y0, 0]));
+  const scr = screenSurface(w, h, '#1b2230'); scr.position.set(0, y0 + 0.15 + h / 2, 0.045); g.add(scr);
+  return { group: g, apply() {}, focus: () => [0, y0 + 0.15 + h / 2, 0], screen: { mesh: scr, w, h } };
+}
+function laptop(spec) {
+  const g = new THREE.Group(), w = spec.w || 0.5, h = w * 0.62, tilt = 0.25;
+  g.add(block([w + 0.04, 0.025, h * 0.95], '#b9c3cf', [0, 0, 0]));
+  const lid = new THREE.Group(); lid.position.set(0, 0.025, -h * 0.47); lid.rotation.x = -tilt;
+  lid.add(block([w + 0.04, h + 0.04, 0.02], '#b9c3cf', [0, 0, 0]));
+  const scr = screenSurface(w, h, '#1b2230'); scr.position.set(0, h / 2 + 0.02, 0.012); lid.add(scr);
+  g.add(lid);
+  return { group: g, apply() {}, focus: () => [0, h / 2, -h * 0.4], screen: { mesh: scr, w, h } };
+}
+function phone(spec) {
+  const g = new THREE.Group(), w = spec.w || 0.11, h = w * 2.0;
+  if (spec.stand !== false) g.add(block([w * 0.8, 0.03, 0.08], '#3a3f4c', [0, 0, 0]));
+  g.add(block([w + 0.012, h + 0.012, 0.012], '#22252d', [0, 0.02, 0], { radius: 0.006, inkWidth: 0.004 }));
+  const scr = screenSurface(w, h, '#1b2230'); scr.position.set(0, 0.026 + h / 2, 0.007); g.add(scr);
+  return { group: g, apply() {}, focus: () => [0, 0.026 + h / 2, 0], screen: { mesh: scr, w, h } };
+}
+function framed(spec, defW, defH, idle) {
+  const g = new THREE.Group(), w = spec.w || defW, h = spec.h || defH, y = spec.wallY ?? 0;
+  g.add(block([w + 0.08, h + 0.08, 0.035], spec.frameColor || '#2b2b35', [0, y - 0.04, 0]));
+  const scr = screenSurface(w, h, spec.idle || idle); scr.position.set(0, y + h / 2, 0.02); g.add(scr);
+  return { group: g, apply() {}, focus: () => [0, y + h / 2, 0], screen: { mesh: scr, w, h } };
+}
+function billboard(spec) {
+  const g = new THREE.Group(), w = spec.w || 4, h = spec.h || w * 9 / 16, y0 = spec.height ?? 3;
+  for (const sx of [-1, 1]) g.add(block([0.18, y0, 0.18], '#5b6170', [sx * w * 0.35, 0, -0.1]));
+  g.add(block([w + 0.2, h + 0.2, 0.15], '#e9eef4', [0, y0 - 0.1, -0.05]));
+  const scr = screenSurface(w, h, spec.idle || '#cfe8f5'); scr.position.set(0, y0 + h / 2, 0.03); g.add(scr);
+  return { group: g, apply() {}, focus: () => [0, y0 + h / 2, 0], screen: { mesh: scr, w, h } };
+}
+
+export const PROPS = {
+  tv, laptop, phone, billboard,
+  poster: (s) => framed(s, 0.6, 0.9, '#cfe8f5'),
+  frame: (s) => framed(s, 0.3, 0.4, '#cfe8f5'), pile, button_panel: buttonPanel, tower, elevator, coin_board: coinBoard, bar_chart: barChart, number, sign, car, box };
