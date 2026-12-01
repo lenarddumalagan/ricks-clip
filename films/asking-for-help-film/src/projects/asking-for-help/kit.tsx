@@ -7,8 +7,9 @@ import "@fontsource/inter/800.css"; // bundled locally: no font download at rend
 // drawing goes in Film.tsx. 16:9 variant: the canvas is 2560x1440 world units, rendered at --scale=0.75 to 1920x1080, 30 fps.
 
 export const CAPTION_FONT = "Inter";
-export const VW = 2560;
-export const VH = 1440;
+export const VW = 1080;   // 9:16 (Shorts/Reels): render without --scale
+export const VH = 1920;
+const PORTRAIT = VH > VW;
 
 // ---------- maths ----------
 export const clamp01 = (v: number) => Math.max(0, Math.min(1, v));
@@ -155,12 +156,12 @@ export const blinkAt = (f: number, seed = 0) => { const q = (f + seed * 41) % 10
 // ---------- subtitles ----------
 // Plain subtitles only (Deenu, 2026-10-29): one short line at a time, all words the same colour, no karaoke highlight,
 // no pops or bounces. The film's ideas are carried by the animation; text never decorates.
-export const Captions: React.FC<{ f: number; words: [number, number, string][]; chunks: [number, number][]; y?: number; dark?: boolean; hide?: boolean }> = ({ f, words, chunks, y = 1290, dark, hide }) => {
+export const Captions: React.FC<{ f: number; words: [number, number, string][]; chunks: [number, number][]; y?: number; dark?: boolean; hide?: boolean }> = ({ f, words, chunks, y = PORTRAIT ? 1360 : 1290, dark, hide }) => {
   if (hide) return null;
   const c = chunks.find(([a, b], k) => f >= words[a][0] - 2 && f < (chunks[k + 1] ? Math.min(words[chunks[k + 1][0]][0] - 2, words[b][1] + 24) : words[b][1] + 24));
   if (!c) return null;
   return (
-    <div style={{ position: "absolute", left: 360, right: 360, top: y, textAlign: "center", fontFamily: CAPTION_FONT, fontWeight: 800, fontSize: 70, lineHeight: 1.15, color: dark ? "#16161d" : "#ffffff", textShadow: dark ? "none" : "0 2px 0 rgba(0,0,0,0.6), 0 0 18px rgba(0,0,0,0.55)" }}>
+    <div style={{ position: "absolute", left: PORTRAIT ? 70 : 360, right: PORTRAIT ? 70 : 360, top: y, textAlign: "center", fontFamily: CAPTION_FONT, fontWeight: 800, fontSize: PORTRAIT ? 68 : 70, lineHeight: 1.15, color: dark ? "#16161d" : "#ffffff", textShadow: dark ? "none" : "0 2px 0 rgba(0,0,0,0.6), 0 0 18px rgba(0,0,0,0.55)" }}>
       {words.slice(c[0], c[1] + 1).map(([, , t]) => t).join(" ")}
     </div>
   );
